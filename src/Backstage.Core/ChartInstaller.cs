@@ -66,23 +66,30 @@ public sealed class ChartInstaller
 public sealed record LocalSong(string Path, bool IsFile, SngFile? Metadata, string? Name, string? Artist, string? Charter, string? Problem);
 public sealed record LibraryScanResult(List<LocalSong> Songs, List<(string Folder, string Problem)> Problems);
 
+/// <summary>Progress reported while scanning a song folder so a slow scan can show status and be cancelled.</summary>
+public sealed record LibraryScanProgress(int SongsFound, int Problems, string CurrentPath);
+
 /// <summary>Scans a Clone Hero Songs folder: .sng files (metadata read only) and song folders (song.ini).</summary>
 public static class LibraryScanner
 {
     private static readonly string[] AudioExtensions = { ".opus", ".ogg", ".mp3", ".wav", ".flac" };
 
-    public static LibraryScanResult Scan(string songsFolder)
+    public static LibraryScanResult Scan(string songsFolder, CancellationToken cancellationToken = default,
+        IProgress<LibraryScanProgress>? progress = null)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var songs = new List<LocalSong>();
         var problems = new List<(string, string)>();
         if (!Directory.Exists(songsFolder)) return new LibraryScanResult(songs, problems);
 
-        ScanFolder(songsFolder, songs, problems, depth: 0);
+        ScanFolder(songsFolder, songs, problems, depth: 0, cancellationToken, progress);
         return new LibraryScanResult(songs, problems);
     }
 
-    private static void ScanFolder(string folder, List<LocalSong> songs, List<(string, string)> problems, int depth)
+    private static void ScanFolder(string folder, List<LocalSong> songs, List<(string, string)> problems, int depth,
+        CancellationToken cancellationToken, IProgress<LibraryScanProgress>? progress)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (depth > 4) return;
         IEnumerable<string> dirs;
         IEnumerable<string> files;
@@ -94,11 +101,13 @@ public static class LibraryScanner
         catch (Exception ex)
         {
             problems.Add((folder, "Could not read folder: " + ex.Message));
+            progress?.Report(new LibraryScanProgress(songs.Count, problems.Count, folder));
             return;
         }
 
         foreach (var file in files)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (file.EndsWith(".sng", StringComparison.OrdinalIgnoreCase))
             {
                 try
@@ -111,11 +120,13 @@ public static class LibraryScanner
                     problems.Add((file, "Unreadable .sng: " + ex.Message));
                     songs.Add(new LocalSong(file, true, null, Path.GetFileNameWithoutExtension(file), null, null, ex.Message));
                 }
+                progress?.Report(new LibraryScanProgress(songs.Count, problems.Count, file));
             }
         }
 
         foreach (var dir in dirs)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var name = Path.GetFileName(dir);
             if (name.StartsWith('.')) continue;
             var ini = Path.Combine(dir, "song.ini");
@@ -135,11 +146,12 @@ public static class LibraryScanner
                 else if (string.IsNullOrWhiteSpace(title)) problem = "song.ini has no name.";
                 if (problem is not null) problems.Add((dir, problem));
                 songs.Add(new LocalSong(dir, false, null, string.IsNullOrWhiteSpace(title) ? name : title, artist, charter, problem));
+                progress?.Report(new LibraryScanProgress(songs.Count, problems.Count, dir));
             }
             else
             {
                 if (hasChart) problems.Add((dir, "Missing song.ini."));
-                ScanFolder(dir, songs, problems, depth + 1);
+                ScanFolder(dir, songs, problems, depth + 1, cancellationToken, progress);
             }
         }
     }

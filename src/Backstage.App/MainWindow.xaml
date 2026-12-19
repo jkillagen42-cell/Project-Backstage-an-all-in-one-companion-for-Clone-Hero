@@ -163,6 +163,7 @@
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
                         <TextBlock Text="{Binding LibrarySummary}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding LibraryProgress}" Foreground="{StaticResource CreamDim}" Margin="0,6,0,0" />
                         <Button Content="Scan library" Command="{Binding RefreshLibraryCommand}" Style="{StaticResource SmallButton}" HorizontalAlignment="Left" Margin="0,10,0,0" />
                         <TextBlock Text="{Binding LibraryProblems}" Foreground="{StaticResource Gold}" Margin="0,8,0,0" />
                     </StackPanel>

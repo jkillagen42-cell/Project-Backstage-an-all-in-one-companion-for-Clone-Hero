@@ -12,7 +12,8 @@
 - A Windows build/test and Ubuntu Core-test workflow exists. For commit `235a29f`, the Windows job (build, core tests and platform tests) and the Ubuntu `core-linux` job (core tests) passed [CONFIRMED; GitHub Actions]. The exact test counts were not read from the run logs.
 - The selected Ghost Performer architecture is independent apps with a documented loopback-only local API [PROPOSED; `GHOST_PERFORMER.md`]. The experimental core module (`Backstage.Core.GhostPerformer/`, `GhostPerformerTests.cs`), the in-process `ghost/v1` snapshot contract (`GhostPerformanceSession`) and the `ghost-lab` CLI command are verified by CI at `235a29f`.
 - The simulated controller and adapter lab (`SimulatedHardware.cs`, `SimulatedHardwareTests.cs`) is verified by CI at `235a29f`. All of its states and mappings are labelled simulated.
-- The remaining requested milestones—the loopback HTTP host, Backstage Ghost Performer UI, large-library responsiveness, update recovery, unified controller setup, Windows/Linux capture adapters and MIDI mapping—are not fully implemented.
+- The progress/cancellable library scan and synthetic-library benchmark harness (`LibraryBenchmark.cs`, `LibraryBenchmarkTests.cs`, WPF library scan in the background) are drafted and awaiting their CI result.
+- The remaining requested milestones—the loopback HTTP host, Backstage Ghost Performer UI, update recovery, unified controller setup, Windows/Linux capture adapters and MIDI mapping—are not fully implemented.
 
 ## Verification boundary
 

@@ -18,6 +18,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly ChorusClient _chorus = new();
     private readonly ChartInstallService _chartInstaller = new();
     private CancellationTokenSource? _operationCancellation;
+    private CancellationTokenSource? _libraryScanCancellation;
 
     private CloneHeroInstall? _install;
     private AdapterStatus _adapter = new(DeviceStates.AdapterMissing, null, null, null, "Not checked yet.");
@@ -78,6 +79,7 @@ public sealed partial class MainViewModel : ObservableObject
     // Library
     public ObservableCollection<InstalledRow> LibraryRows { get; } = new();
     [ObservableProperty] private string librarySummary = "Open this section to scan the Songs folder.";
+    [ObservableProperty] private string libraryProgress = "";
     [ObservableProperty] private string libraryProblems = "";
 
     // Guitar setup
@@ -106,7 +108,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     partial void OnSelectedSectionChanged(string value)
     {
-        if (value == "My Library") RefreshLibrary();
+        if (value == "My Library") _ = RefreshLibraryAsync();
         if (value == "Guitar Setup" || value == "Controller Setup") UpdateGuitarGuide();
         if (value == "Settings") RefreshSettingsBackups();
         if (value == "Update Centre" && UpdateStatus.Length == 0) UpdateStatus = "Press Check for updates to ask GitHub Releases for the newest version.";
@@ -216,7 +218,11 @@ public sealed partial class MainViewModel : ObservableObject
     // ---------- Discover ----------
 
     [RelayCommand]
-    private void CancelOperation() => _operationCancellation?.Cancel();
+    private void CancelOperation()
+    {
+        _operationCancellation?.Cancel();
+        _libraryScanCancellation?.Cancel();
+    }
 
     [RelayCommand]
     private async Task SearchAsync()
@@ -398,15 +404,52 @@ public sealed partial class MainViewModel : ObservableObject
     // ---------- Library ----------
 
     [RelayCommand]
-    private void RefreshLibrary()
+    private async Task RefreshLibraryAsync()
     {
-        LibraryRows.Clear();
-        if (_install is null) { LibrarySummary = "Clone Hero was not found."; LibraryProblems = ""; return; }
-        var scan = LibraryScanner.Scan(_install.SongsDir);
-        foreach (var s in scan.Songs)
-            LibraryRows.Add(new InstalledRow(s.Name ?? "?", s.Artist ?? "?", s.Charter ?? "?", s.IsFile ? ".sng" : "folder", s.Problem));
-        LibrarySummary = $"{scan.Songs.Count} song(s) in {_install.SongsDir}";
-        LibraryProblems = scan.Problems.Count == 0 ? "" : "Problems:\n" + string.Join("\n", scan.Problems.Select(p => $"{p.Folder}: {p.Problem}"));
+        if (IsBusy) return;
+        if (_install is null)
+        {
+            LibraryRows.Clear();
+            LibrarySummary = "Clone Hero was not found.";
+            LibraryProblems = "";
+            LibraryProgress = "";
+            return;
+        }
+
+        IsBusy = true;
+        var songsDir = _install.SongsDir;
+        LibrarySummary = "Scanning " + songsDir;
+        LibraryProgress = "Starting scan...";
+        _libraryScanCancellation = new CancellationTokenSource();
+        var token = _libraryScanCancellation.Token;
+        try
+        {
+            var progress = new Progress<LibraryScanProgress>(p =>
+                LibraryProgress = $"{p.SongsFound} song(s), {p.Problems} problem(s): {p.CurrentPath}");
+            var scan = await Task.Run(() => LibraryScanner.Scan(songsDir, token, progress), token);
+            LibraryRows.Clear();
+            foreach (var s in scan.Songs)
+                LibraryRows.Add(new InstalledRow(s.Name ?? "?", s.Artist ?? "?", s.Charter ?? "?", s.IsFile ? ".sng" : "folder", s.Problem));
+            LibrarySummary = $"{scan.Songs.Count} song(s) in {songsDir}";
+            LibraryProblems = scan.Problems.Count == 0 ? "" : "Problems:\n" + string.Join("\n", scan.Problems.Select(p => $"{p.Folder}: {p.Problem}"));
+            LibraryProgress = "";
+        }
+        catch (OperationCanceledException)
+        {
+            LibrarySummary = "Library scan cancelled. Showing the previous results.";
+            LibraryProgress = "";
+        }
+        catch (Exception ex)
+        {
+            LibrarySummary = "Library scan failed: " + ex.Message;
+            LibraryProgress = "";
+        }
+        finally
+        {
+            _libraryScanCancellation?.Dispose();
+            _libraryScanCancellation = null;
+            IsBusy = false;
+        }
     }
 
     // ---------- Guitar Setup ----------
