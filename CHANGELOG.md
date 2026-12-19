@@ -6,6 +6,15 @@ Versioning follows [Semantic Versioning](https://semver.org/) once application c
 
 ## [Unreleased]
 
+### Added (Phase 1 checkpoint, 2026-12-19)
+- `SESSION_STATE.md`: pause checkpoint with progress, paths, verified findings and resume steps.
+
+### Phase 1 work completed before pause (outside the repository)
+- Backed up Clone Hero v1.0.0.4080 and its data to `%LOCALAPPDATA%\Backstage\backups\clonehero\2026-12-19-pre-v1.1\`.
+- Downloaded official Clone Hero v1.1.0.6169 Windows zip (SHA-1 verified), extracted to `C:\Games\CloneHero-v1.1.0.6169\` (portable mode), and verified it launches.
+- Copied existing `settings.ini`, `Songs` and `Custom` into the new portable `PlayerData` folder.
+- No application code was written yet.
+
 ## [0.0.1] — 2026-12-19 — Phase 0: Research and planning
 
 ### Added
