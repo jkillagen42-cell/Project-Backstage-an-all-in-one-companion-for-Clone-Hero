@@ -83,7 +83,7 @@ public class SafeDownloaderTests
         var ex = await Assert.ThrowsAsync<DownloadException>(() => dl.DownloadAsync("https://files.enchor.us/a.sng", target, new DownloadOptions { ExpectedSha256 = new string('0', 64) }));
         Assert.Equal(DownloadErrorKind.HttpError, ex.Kind);
         Assert.False(File.Exists(target));
-        Assert.False(Directory.Exists(dir) && Directory.EnumerateFileSystemEntries(dir).Any());
+        Assert.Empty(Directory.EnumerateFileSystemEntries(dir));
     }
 
     [Fact]
@@ -256,7 +256,7 @@ public class SafeDownloaderTests
 
         Assert.Equal(DownloadErrorKind.Cancelled, ex.Kind);
         Assert.False(File.Exists(target));
-        Assert.False(Directory.Exists(dir) && Directory.EnumerateFileSystemEntries(dir).Any());
+        Assert.Empty(Directory.EnumerateFileSystemEntries(dir));
     }
 
     [Fact]

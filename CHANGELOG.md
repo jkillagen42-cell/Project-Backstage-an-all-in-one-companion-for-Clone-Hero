@@ -6,6 +6,9 @@ Versioning follows [Semantic Versioning](https://semver.org/); the experimental 
 
 ## [Unreleased]
 
+### Fixed (baseline repair, 2026-12-19)
+- `SafeDownloader` removes only the destination folder it created, so a failed or cancelled download no longer deletes an existing empty folder. Restored the stricter cleanup assertions in `DownloadAndSngTests`.
+
 ### Added (Phase 1 checkpoint, 2026-12-19)
 - `SESSION_STATE.md`: pause checkpoint with progress, paths, verified findings and resume steps.
 

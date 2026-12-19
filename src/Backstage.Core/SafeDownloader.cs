@@ -103,11 +103,15 @@ public sealed class SafeDownloader
                 throw new DownloadException(DownloadErrorKind.InsufficientSpace, "Not enough free disk space for this download.");
 
             var dir = Path.GetDirectoryName(destinationPath);
-            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            bool createdDir = false;
+            if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+            {
+                Directory.CreateDirectory(dir);
+                createdDir = true;
+            }
 
-            // Temp file lives beside the destination in the job folder and is removed on failure.
+            // Temp file lives beside the destination and is removed on failure.
             var tempPath = destinationPath + ".part-" + Guid.NewGuid().ToString("N");
-            var tempRoot = Path.GetDirectoryName(tempPath);
 
             try
             {
@@ -180,12 +184,12 @@ public sealed class SafeDownloader
             }
             finally
             {
-                // If nothing was moved into place, clean the job folder.
-                if (tempRoot is not null && Directory.Exists(tempRoot))
+                // Remove only the folder this download created and only if it is still empty.
+                if (createdDir && !string.IsNullOrEmpty(dir) && Directory.Exists(dir))
                 {
                     try
                     {
-                        if (!Directory.EnumerateFileSystemEntries(tempRoot).Any()) Directory.Delete(tempRoot);
+                        if (!Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir);
                     }
                     catch
                     {
