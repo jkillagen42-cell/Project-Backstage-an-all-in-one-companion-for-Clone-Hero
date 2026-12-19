@@ -1,0 +1,14 @@
+# Local tooling (Freebuff workspace)
+.freebuff/
+
+# Future code (Phase 1+)
+node_modules/
+bin/
+obj/
+dist/
+release/
+*.user
+*.log
+*.tmp
+.DS_Store
+Thumbs.db

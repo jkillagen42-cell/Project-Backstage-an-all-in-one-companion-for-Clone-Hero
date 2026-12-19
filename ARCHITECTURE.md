@@ -1,0 +1,358 @@
+# ARCHITECTURE.md — Proposed Architecture
+
+Status: **[PROPOSED]** for Phase 1 and later. Phase 0 built no code. Final choices are confirmed at the start of Phase 1 after the experiments in `FEASIBILITY.md` §9.
+
+Tags: **[CONFIRMED]** · **[REPORTED]** · **[ASSUMPTION]** · **[EXPERIMENTAL]** · **[PROPOSED]**.
+
+---
+
+## 1. Architecture goals
+
+- Windows 11 first, single-user, local-first.
+- Lightweight at idle: small memory use, no browser engine running in the background when hidden.
+- One-click installer. In-place updates from GitHub Releases (Velopack).
+- Clean separation between UI, core services and external systems, so each part can be tested.
+- No writes to Clone Hero program files. All Backstage data stays in its own folder.
+- Safe by default: verified downloads, safe extraction, backups before writes.
+- Offline library browsing and launching.
+
+---
+
+## 2. Options considered
+
+| Option | Stack | Weight | Reuse of `scan-chart` / npm | Windows device APIs | Updates | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| **A. .NET 8 + WPF** | C#, XAML, MVVM | Low–medium (~80–150 MB) | Needs a port or a JS bridge (EXPERIMENTAL) | Direct (SetupAPI/PnP, XInput, process) | Velopack (MIT), first-class | **Recommended** |
+| B. Tauri 2 | Rust + TypeScript/React (WebView2) | Low | Good (Node sidecar or Rust) | Good with extra crates | Tauri updater; GitHub Releases | Good alternative if cross-platform matters |
+| C. Electron + React | TypeScript, Chromium + Node | High (~150–300 MB+) | Best (direct npm use) | Limited, needs native modules | electron-updater | Only if reuse of Node tools outweighs weight |
+
+Why Option A is recommended [PROPOSED]:
+- The target is Windows 11 only. WPF is in the .NET runtime and is mature.
+- Device detection and driver checks are plain Windows APIs.
+- RB4InstrumentMapper (MIT) is a .NET project; its core can be reused or referenced if diagnostics or the legacy v1.0 path needs it.
+- Velopack's most used path is .NET. It provides one-click install, delta updates and background updates from GitHub Releases [CONFIRMED, Velopack docs].
+- Idle memory stays well below an Electron shell, which fits "lightweight background operation".
+- Trade-off: `scan-chart` is TypeScript. Backstage would either (a) implement its own chart parser in C# following `chart-spec.enchor.us`, (b) run the `scan-chart` npm package in a small bundled Node sidecar (extra weight, EXPERIMENTAL), or (c) defer deep validation and use Chorus Encore's `notesData` plus simple local checks first. Option (c) is planned for the first release.
+
+---
+
+## 3. Container view
+
+```text
++------------------------------ Backstage.App (WPF) ------------------------------+
+|  Home checklist | Discover | Library | Downloads | Guitar | Stats | Settings     |
++-------------------------------------+-------------------------------------------+
+                                      | calls
++------------------------------- Backstage.Core ----------------------------------+
+|  GameLocator        SongSearchService       DownloadManager     LibraryIndexer   |
+|  SettingsStore      InstallService          HealthChecker       PlaylistService  |
+|  DeviceWatcher      DiagnosticsService      CalibrationService  StatsService     |
+|  UpdateService      BackupService           SourceRegistry      RecommendationSvc|
++------+------------------+-------------------+------------------+------------------+
+       |                  |                   |                  |
+       v                  v                   v                  v
+  Windows APIs      Chorus Encore API    Clone Hero folders   Local storage
+  (PnP, process,    (api.enchor.us,      (Songs, settings.ini, %LOCALAPPDATA%
+   XInput, files)    files.enchor.us)     read-only scores)    \Backstage
+       |
+       v (Phase 3, optional)
+  RB4InstrumentMapper CLI  ->  virtual controller (ViGEmBus / vJoy)  ->  XInput
+```
+
+Project layout [PROPOSED]:
+
+```text
+/src
+  Backstage.App/            WPF application (views, view models)
+  Backstage.Core/           Services, domain models, interfaces
+  Backstage.Platform/       Windows-specific adapters (PnP, process, XInput, file system)
+  Backstage.Cli/            Headless tool for tests and diagnostics export
+/tests
+  Backstage.Core.Tests/     Unit tests for core rules
+/docs                       Research and design documents (this repo)
+```
+
+Key NuGet packages [PROPOSED, licences in SECURITY.md]:
+- `CommunityToolkit.Mvvm` (MIT) — MVVM helpers.
+- `Microsoft.Data.Sqlite` (MIT) — local index database.
+- `Velopack` (MIT) — installer and updates.
+- `SharpCompress` (MIT) — archive reading (later, for zip/7z community packs).
+- `System.Text.Json` (MIT, built in) — JSON.
+- `Microsoft.Extensions.DependencyInjection` and `Logging` (MIT) — composition and local logs.
+
+---
+
+## 4. Main components
+
+### 4.1 GameLocator
+
+Finds Clone Hero and its data folders [CONFIRMED paths, PROPOSED logic]:
+1. Check the uninstall registry entry for "Clone Hero" (`InstallLocation`) and `DisplayVersion`.
+2. Check `%ProgramFiles%\Clone Hero`, `%LOCALAPPDATA%\Programs`, `C:\Games`, and user-chosen paths for `clonehero.exe`.
+3. Read the file version of `clonehero.exe` as a second source.
+4. Resolve the user data folder: Typical mode → `Documents\Clone Hero`; Portable mode → `PlayerData` beside the game.
+5. Read `settings.ini` (read-only) for `[directories] path0..N` song paths.
+6. Cache the result with a "Re-detect" button.
+
+Output: `GameInstall { ExePath, Version, DataDir, SongsPaths, Mode }`.
+
+Version gate [PROPOSED]:
+- `>= 1.1.0.6085` → native Xbox One instruments available.
+- `< 1.1` → guitar wizard offers the update path first; RB4InstrumentMapper shown as optional legacy path.
+
+### 4.2 DeviceWatcher (guitar connection)
+
+- Watches for device arrival/removal of the adapter (`VID_045E&PID_02FE`) and related controller devices using Windows device notifications, with a polling fallback every few seconds while the Guitar screen is open [PROPOSED; `Get-PnpDevice` read is confirmed to work, event-based watching is an ASSUMPTION to test].
+- Reports states: `AdapterMissing`, `AdapterNotReady` (status not OK), `AdapterOk`, `GuitarUnknown`.
+- Guitar-paired detection is an open question (Q2). Until it is answered, the wizard asks the user to confirm "My guitar is paired" after the sync steps [PROPOSED].
+- Uses no admin rights for reads [ASSUMPTION to confirm].
+- Stops polling when its screen is closed. Idle tray mode only listens for adapter arrival [PROPOSED].
+
+### 4.3 DiagnosticsService (Phase 3, experimental)
+
+- Starts `RB4InstrumentMapper.CLI.exe --mode vigem` as a child process if the user opts in and the mapper is installed [EXPERIMENTAL].
+- Reads the virtual controller with XInput at a fixed poll rate; computes state transitions for frets, strum, whammy, tilt, Start, Select.
+- Tests: press each fret, strum each direction, sweep whammy, tilt the guitar, hold notes, timed strum rhythm.
+- Measures report intervals and jitter, not total latency. The wording in the UI says "input timing check" [PROPOSED].
+- Stops the child process when done. Never installs drivers. If ViGEmBus or vJoy is missing, it explains the manual install and links to the official pages [PROPOSED].
+- Fallback (always available): a guide to Clone Hero v1.1's built-in input viewer [CONFIRMED feature].
+
+### 4.4 SourceRegistry and SongSearchService
+
+`SourceRegistry` holds the list of chart sources:
+
+| Source | Kind | Enabled by default | Notes |
+| --- | --- | --- | --- |
+| Chorus Encore | `IChartSource` (API) | Yes | API v1 at `api.enchor.us`, `source: "api"`. |
+| Official Clone Hero | Link-out to launcher | Yes | No automated download. |
+| RhythmVerse | Link-out search | Yes | Opens `rhythmverse.co` search in browser. |
+| Library (local) | Local index | Yes | Always available offline. |
+| Community sets (later) | Curated links | No | Fullcombo, Custom Songs Central, etc. |
+
+`IChartSource` contract [PROPOSED]:
+- `SearchAsync(ChartQuery query, CancellationToken ct)` → page of `ChartSummary`.
+- `GetDownloadPlanAsync(ChartSummary chart)` → one or more `DownloadItem` with URL, expected size if known, SHA-256 if known, kind (`.sng` or archive).
+- Locally defined fields only: title, artist, album, genre, year, charter, length, instruments, difficulties, intensities, NPS, flags, issues, album art URL, source, sourceId, chartHash, md5.
+
+Chorus Encore client [PROPOSED]:
+- One shared `RateLimiter`: token bucket of 1 request per second (well under 50 per 30 s), maximum 1 search in flight.
+- On 429: wait per `Retry-After` (or default 30 s).
+- On 503: wait `Retry-After` or `X-Search-Backoff-Ms`, increase wait after each retry.
+- On 504: do not retry the same query; tell the user to narrow the search.
+- On 400: log the message list and show a friendly error.
+- Timeouts with `HttpClient`; TLS only.
+- Caching: search results cached for a short time (for example 5 minutes) and chart metadata persisted in SQLite for offline display.
+- Decade filter: built locally from the `year` field (for example 1990–1999) if the API year filter is a single value [ASSUMPTION Q8].
+
+Filter mapping [PROPOSED]:
+
+| UI filter | Chorus Encore request |
+| --- | --- |
+| Free text | `search` (general) or advanced text fields |
+| Instrument | `instrument` |
+| Difficulty | `difficulty` |
+| Intensity range | `minIntensity`, `maxIntensity` |
+| Length range | `minLength`, `maxLength` |
+| Genre / year / artist / album / charter | advanced `{ value, exact, exclude }` |
+| Hide charts with issues | `hasIssues: false` |
+| Lyrics / video / solos / tap notes | `hasLyrics`, `hasVideoBackground`, `hasSoloSections`, `hasTapNotes` |
+| Sort | `sort { type, direction }` |
+
+### 4.5 DownloadManager and InstallService
+
+Download pipeline [PROPOSED]:
+
+```text
+Queued -> Downloading -> Verifying -> Extracting (only archives) -> Installing -> Installed
+                              |                |                         |
+                           Failed           Failed                    Failed -> Retry / Cancel / Open source page
+```
+
+Rules:
+- Temporary files go to `%LOCALAPPDATA%\Backstage\downloads\<jobId>\`.
+- HTTPS only. Redirects allowed only to HTTPS hosts (Chorus Encore files redirect within its CDN) [ASSUMPTION: redirect chain stays HTTPS].
+- Compute SHA-256 while streaming to disk. If the source publishes a hash, compare it. Chorus Encore API does not publish a SHA-256 for `.sng` files in the fields read in Phase 0 [CONFIRMED: not in docs]. Backstage therefore records the first-seen SHA-256 as a local fingerprint and shows "Hash recorded" instead of "Hash verified by source" [PROPOSED].
+  - Exception: when the user downloads the same chart again, the new hash must match the recorded hash, otherwise Backstage warns [PROPOSED].
+- `.sng` install: validate the file header and size, then move atomically into the library folder with a safe file name (sanitised title, no path separators). One file, no extraction [PROPOSED].
+- Archive install (later): extraction rules in SECURITY.md §3. After extraction, verify the folder has a chart file, audio and `song.ini`; then move into the library.
+- Folder naming: `Artist - Title [Charter]` with collisions adding `(2)`. The user can choose a template later [PROPOSED].
+- Partial or failed installs are cleaned up. The library is never left half-written: write to a hidden `.backstage-tmp` folder inside the target, then rename into place [PROPOSED].
+- Concurrency: 1 chart at a time by default (polite to the host), up to 3 user-configurable [PROPOSED].
+- "Smaller install" option: when `hasVideoBackground` is true, offer the `_novideo.sng` URL [CONFIRMED URL exists].
+- After installs: update the local index and set a "library changed since last scan" flag to show the rescan reminder [PROPOSED].
+
+### 4.6 LibraryIndexer and HealthChecker
+
+Local index [PROPOSED]:
+- Walk each song path folder. A song is `{ folder or .sng file }`.
+- For folders: read `song.ini` as text (UTF-8 with fallback), collect file names, sizes and modification times. For `.sng`: read metadata only (see below).
+- Store in SQLite tables: `songs`, `song_parts` (difficulty/instrument), `song_files`, `sources`, `playlists`, `playlist_items`, `favorites`, `downloads`, `play_history`, `settings_backups`, `schema_version`.
+- Incremental updates: skip folders whose newest modification time and size match the index. Full rescan available.
+- Watch the library folder for changes while running (debounced) so songs added by Bridge or Chart Manager appear automatically [PROPOSED].
+- `.sng` metadata reading: the `.sng` format stores `song.ini` keys as metadata inside the file [CONFIRMED, chart-spec]. A small reader is needed; `parse-sng` (MIT, npm) is the reference implementation [CONFIRMED licence]. This is one place where the stack choice matters (C# vs Node).
+
+Health checks [PROPOSED]:
+- Missing chart file (`notes.chart`/`notes.mid`), missing audio, missing `song.ini`.
+- Unreadable `song.ini` (no `[song]` section, no `name`).
+- Folder with more than one chart file or more than one song.
+- Empty folder inside `Songs`.
+- Metadata conflicts (folder name vs `song.ini` title) — informational only.
+- Duplicate candidates: same `md5`/`chartHash` (when known from the source), or same normalised artist + title; show both and let the user choose.
+- Deep note validation (Phase 2+): optional; use `scan-chart` rules for charts that give problems in-game, or Chorus Encore `notesData.hasIssues` for remote charts.
+
+Repair helpers [PROPOSED]: preview first, backup affected files to `%LOCALAPPDATA%\Backstage\backups\repairs\<timestamp>\`, then act. Never touch Clone Hero program files.
+
+### 4.7 SettingsStore
+
+- Reads Clone Hero `settings.ini` as INI text without rewriting unrelated keys.
+- Writes only when Clone Hero is closed (process check) and only after copying the file to `backups\settings\<timestamp>-settings.ini`.
+- Initial writes limited to `[offsets] audio` and `video` (calibration helper) [PROPOSED].
+- Keeps Backstage's own settings in `%LOCALAPPDATA%\Backstage\config.json`.
+
+### 4.8 LaunchService
+
+- Starts `clonehero.exe` with `UseShellExecute = false` and the working directory set to the game folder [PROPOSED].
+- Refuses to launch if the exe is missing; offers Re-detect.
+- Records launch time and game version for the session summary.
+- Optional tray actions: Launch Clone Hero, Open Songs folder, Open Backstage.
+
+### 4.9 StatsService and RecommendationService (Phase 4, experimental)
+
+- Data sources, in order of preference [PROPOSED]:
+  1. `scorestats.json` (if confirmed) — read new files, store normalised plays in SQLite `play_history`.
+  2. Import from a community `scoredata.bin` exporter (optional, user-initiated, GPL-3.0 tool is separate).
+  3. Manual session entry — not planned.
+- Metrics: plays, time played, accuracy, FC/PFC counts if present, score changes, per instrument/difficulty, most played, best, needs practice.
+- Recommendations are rule-based and explainable ("You scored 92% on this chart 3 times — try 95% speed in practice mode"). No cloud, no ML [PROPOSED].
+- Multiple player profiles: local profiles in SQLite; a profile switch on the Home screen and in Stats [PROPOSED].
+
+### 4.10 UpdateService (Backstage itself)
+
+- Velopack `UpdateManager` with `GithubSource` pointing at this repository's GitHub Releases [CONFIRMED supported].
+- Channels: `stable` (default) and `beta` (optional opt-in).
+- Checks at most once per day, or on demand from Settings > Updates / the title-bar Updates button.
+- Downloads in the background; installs on restart or on user click ("Restart to update").
+- Delta packages for small downloads; full package fallback [CONFIRMED, Velopack].
+- Verifies the downloaded package with its hash/signature as provided by Velopack's release metadata [ASSUMPTION: Velopack verifies package integrity; verify in Phase 1].
+- Release notes shown from the GitHub release body [PROPOSED].
+- Never updates Clone Hero by overwriting files; Clone Hero updates are a separate guided flow (§4.1).
+
+---
+
+## 5. Storage layout
+
+```text
+%LOCALAPPDATA%\Backstage\
+  config.json                 user settings (paths, channels, UI preferences)
+  library.db                  SQLite index, playlists, favourites, play history
+  logs\                       rolling local logs (no telemetry, auto-pruned)
+  cache\
+    search\                   cached source results (expiring)
+    images\                   album art thumbnails
+  downloads\                  temporary download jobs (cleaned after install)
+  backups\
+    settings\                 dated copies of Clone Hero settings.ini
+    library\                  library backup zips and manifests
+    repairs\                  per-repair backups
+  exports\                    diagnostic bundles, lists for the user
+```
+
+Clone Hero folders (never modified except as agreed):
+- Songs go to `Documents\Clone Hero\Songs\...` or a separate Backstage songs folder that the user adds to Clone Hero's song paths.
+- `settings.ini`: read; written only with backup and closed game.
+- Scores and cache in `AppData\LocalLow\srylain Inc_\Clone Hero`: read copies only.
+
+---
+
+## 6. Key data flows
+
+### 6.1 First run
+
+1. Start app → `GameLocator.Detect()`.
+2. Read Clone Hero `settings.ini`, song paths, version.
+3. `DeviceWatcher.StartLite()` for adapter presence.
+4. Show Home checklist with the first incomplete step.
+5. If Clone Hero not found → offer official zip or launcher.
+
+### 6.2 Search and install one song
+
+```text
+User types query
+  -> SongSearchService (Chorus Encore client, rate-limited)
+  -> ChartSummary list -> UI cards
+User clicks Install (optionally "no video")
+  -> InstallService builds DownloadItem (URL, target name)
+  -> DownloadManager streams to downloads\<jobId>\file.sng, hashing SHA-256
+  -> Validate .sng; move into library folder atomically
+  -> LibraryIndexer adds entry
+  -> UI: Installed + "Launch Clone Hero and scan songs"
+```
+
+### 6.3 Calibration write (later)
+
+```text
+User sets audio offset X ms
+  -> LaunchService.IsRunning? if yes: block with message
+  -> SettingsStore.BackupSettingsIni()
+  -> SettingsStore.UpdateKey("[offsets]", "audio", X)
+  -> Verify by re-reading file
+  -> UI: "Saved. Start Clone Hero."
+```
+
+### 6.4 Backstage update
+
+```text
+UpdateService.CheckAsync() every 24h or on demand
+  -> GitHub Releases (stable/beta) via Velopack
+  -> If newer: notify in UI
+  -> Download -> ApplyUpdatesAndRestart on user action
+```
+
+---
+
+## 7. External interfaces
+
+| Interface | Use | Auth | Limits / notes |
+| --- | --- | --- | --- |
+| `https://api.enchor.us/v1/search`, `/search/advanced` | Chart search | None | 50 req / 30 s per IP; 2 searches at a time; handle 429/503/504 [CONFIRMED]. |
+| `https://files.enchor.us/<md5>.sng`, `_novideo.sng`, `<albumArtMd5>.jpg` | Chart file, no-video chart, album art | None | Public URLs from API fields [CONFIRMED]. |
+| `https://www.enchor.us/chart/<md5>` | Chart page and preview (open in browser) | None | [CONFIRMED]. |
+| `https://rhythmverse.co/...` | Open search in browser | None | No documented API [CONFIRMED]. |
+| `https://api.github.com/repos/jkillagen42-cell/.../releases` | Backstage updates and release notes | None (public) | Unauthenticated rate limit 60/hour per IP; cache [CONFIRMED standard GitHub limit]. |
+| `https://github.com/clonehero-game/releases/releases/...` | Clone Hero official zip | None | About 906 MB; verify published SHA-1. |
+| `https://clonehero.net/...` | Links to EULA, releases, launcher | None | Open in browser. |
+| Windows PnP / SetupAPI | Adapter and device status | None for reads | No admin for status reads [ASSUMPTION Q]. |
+| XInput | Read virtual controller for diagnostics | None | Works only with a mapped virtual pad [EXPERIMENTAL]. |
+
+No other network calls. No analytics, crash upload, ads or account services [PROPOSED].
+
+---
+
+## 8. Configuration and logging
+
+- Backstage config: JSON, versioned, with migration on upgrade [PROPOSED].
+- Logs: local files, rolling (for example 5 files × 2 MB), levels Info/Warn/Error, secrets never logged. Search text is not logged by Backstage [PROPOSED].
+- Diagnostic bundle: versions, OS build, device friendly names with instance IDs masked, last 200 log lines, library counts. User reviews before saving. Nothing is sent automatically [PROPOSED].
+
+---
+
+## 9. Testing strategy (from Phase 1)
+
+- Unit tests for: INI parsing and safe key update, filter mapping, rate limiter and error mapping, archive path safety, `.sng` validation, folder naming and collisions, health rules, duplicate normalisation.
+- Contract tests against Chorus Encore with recorded sample responses (small, polite, run manually) [PROPOSED].
+- Manual hardware checks on the user's PC for adapter, sync, Clone Hero v1.1 mapping and diagnostics.
+- No automated UI browser/end-to-end tests in early phases unless they pay for themselves.
+
+---
+
+## 10. Decisions to confirm at Phase 1 start
+
+| # | Decision | Default proposal |
+| --- | --- | --- |
+| D1 | Stack: .NET 8 + WPF vs Tauri vs Electron | .NET 8 + WPF |
+| D2 | UI theming library (native WPF styles vs a MIT component library) | Decide during prototype |
+| D3 | Deep chart parser: own C# parser vs Node sidecar `scan-chart` vs defer | Defer; use API `notesData` first |
+| D4 | Diagnostics input source: RB4InstrumentMapper CLI vs Core library vs guide-only | Prototype CLI first (option B) |
+| D5 | Clone Hero install: official launcher vs managed portable zip vs both | Both, launcher shown first |
+| D6 | Library location: Clone Hero default `Documents\Clone Hero\Songs` vs Backstage folder | Default to Clone Hero's Songs folder; offer custom |
+| D7 | `.sng` metadata reader approach | Own small reader or `parse-sng` rules |
