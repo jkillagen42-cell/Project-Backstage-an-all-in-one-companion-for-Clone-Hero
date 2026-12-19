@@ -1,6 +1,6 @@
 # GHOST_PERFORMER.md — Ghost Performer Architecture
 
-Status: the architecture is selected **[PROPOSED]**; the first core module, session contract, CLI lab and synthetic tests are verified by CI at `235a29f` [CONFIRMED; GitHub Actions] and remain **[EXPERIMENTAL]** in scope. The Controller Center and loopback HTTP host, token file, event stream and client were added later (not yet CI-verified) and are **[EXPERIMENTAL]**. Physical hardware, Clone Hero gameplay and target-PC audio latency remain **UNVERIFIED**.
+Status: the architecture is selected **[PROPOSED]**; the first core module, session contract, CLI lab and synthetic tests are verified by CI at `235a29f` [CONFIRMED; GitHub Actions] and remain **[EXPERIMENTAL]** in scope. The loopback HTTP host, token file, event stream, client, Ghost Performer screen and Controller Center are verified by CI at `46807c1` [CONFIRMED] and remain **[EXPERIMENTAL]**. Physical hardware, Clone Hero gameplay and target-PC audio latency remain **UNVERIFIED**.
 
 Tags: **[CONFIRMED]** · **[REPORTED]** · **[ASSUMPTION]** · **[EXPERIMENTAL]** · **[PROPOSED]**.
 
@@ -56,7 +56,7 @@ Implemented loopback host [EXPERIMENTAL; CI pending]:
 - `GhostApiClient` (same file) is the matching loopback client: token header, 10 s per-request timeout for state/anchors/route/intents, and an SSE reader for events.
 - `Backstage.Cli ghost-host [--port N]` runs the host with a simulated session (metadata-only clock, virtual Nektar Impact LX25+) and prints the URL and token file path.
 - The Backstage **Ghost Performer** screen starts/stops the host, sends a manual tap correction, claims route policies for Clone Hero, Pocket Remix and Ghost Performer capture, sends MIDI intents, disconnects/reconnects the simulated MIDI device, shows the event log and the state JSON, and opens Pocket Remix Studio's public PWA at `https://jkillagen42-cell.github.io/pocket-remix-studio-app/` [CONFIRMED, Pocket Remix README]. No physical audio capture adapter is built; the clock starts metadata-only.
-- Pocket Remix Studio still needs its own ghost/v1 client in its own repository; only the documented protocol is shared, never source code [PROPOSED; not built].
+- Pocket Remix Studio added its own ghost/v1 client in its own repository (`js/ghost-client.js`, commit `0de7bcf`, cached in `sw.js` and exposed on `window.pocketRemixStudio`); only the documented protocol is shared, never source code. It is not wired into the Pocket Remix UI or MIDI engine yet. Its CI was still running when this was written [pending].
 
 Bind to `127.0.0.1` only. Use a random per-run token file readable only by the user. No cloud endpoint, account or telemetry. [PROPOSED]
 
@@ -143,7 +143,7 @@ Implemented synthetic tests are in `tests/Backstage.Core.Tests/GhostPerformerTes
 - JSON profile round trip, import validation and invalid JSON.
 - Correlation with a known 5 ms delay, onset detection on generated bursts, duplicate-playback muting, loopback feedback, clipping risk and stem preference.
 - Protocol session snapshot with a labelled metadata-only clock, duplicate-playback route plan, device/profile state and camel-case JSON contract; synthetic audio-correlation anchor through the session.
-- Loopback API contract tests in `GhostApiHostTests.cs`: token-required state, Unix user-only token file, 404 for unknown paths, clock anchor, route claims with muted owner, MIDI intent accept/reject, and the initial/live server-sent events [EXPERIMENTAL; CI pending].
+- Loopback API contract tests in `GhostApiHostTests.cs`: token-required state, Unix user-only token file, 404 for unknown paths, clock anchor, route claims with muted owner, MIDI intent accept/reject, and the initial/live server-sent events [EXPERIMENTAL; CI passed at `46807c1`].
 - `Backstage.Cli ghost-lab [--json]` runs the simulated lab and prints synthetic correlation, onset, virtual MIDI, route and clock results; it says clearly that no physical hardware was used. [EXPERIMENTAL]
 - Simulated MIDI discovery and reconnect, bounded live event diagnostics, a software latency estimate and assumed five-fret/six-fret Clone Hero templates are tested in `GhostMidiLabTests.cs`; physical Nektar LX25+, MIDI driver and Clone Hero latency remain unverified. [EXPERIMENTAL; CI passed at `2deb995`]
 
@@ -163,7 +163,7 @@ Still needed before large implementation [PROPOSED]:
 | Phase | Work | Exit evidence |
 | --- | --- | --- |
 | G0 (this change) | Fix the existing baseline, add the cross-platform Ghost Performer core types and synthetic tests, and record this design. | CI passes for the core tests; no hardware claim. |
-| G1 | Local API host in the CLI and Backstage, token file, versioned JSON contract, state/event endpoints. | Contract tests between host and a simulated client. Code and contract tests added; CI pending. |
+| G1 | Local API host in the CLI and Backstage, token file, versioned JSON contract, state/event endpoints. | Contract tests between host and a simulated client. CI passed at `46807c1`; Pocket Remix client added separately, not wired yet. |
 | G2 | Backstage Ghost Performer screen: sync source/quality/fallback, manual correction, offset, MIDI Learn, profile import/export, route plan. | Core + Windows tests; UI checks at 1080p/1440p. |
 | G3 | Windows WASAPI loopback adapter and Linux monitor adapter behind a capture interface. | Synthetic and live capture runs labelled by platform. |
 | G4 | Pocket Remix client for the documented API, with duplicate-playback guard. | Pocket Remix test run and manual check; its own license and code stay separate. |
