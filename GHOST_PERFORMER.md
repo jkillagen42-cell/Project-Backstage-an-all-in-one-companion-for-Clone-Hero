@@ -1,6 +1,6 @@
 # GHOST_PERFORMER.md — Ghost Performer Architecture
 
-Status: the architecture is selected **[PROPOSED]**; the first core module and synthetic tests are **[EXPERIMENTAL]** and need CI evidence. Physical hardware, Clone Hero gameplay and target-PC audio latency remain **UNVERIFIED**.
+Status: the architecture is selected **[PROPOSED]**; the first core module, session contract, CLI lab and synthetic tests are verified by CI at `235a29f` [CONFIRMED; GitHub Actions] and remain **[EXPERIMENTAL]** in scope. Physical hardware, Clone Hero gameplay and target-PC audio latency remain **UNVERIFIED**.
 
 Tags: **[CONFIRMED]** · **[REPORTED]** · **[ASSUMPTION]** · **[EXPERIMENTAL]** · **[PROPOSED]**.
 
@@ -124,7 +124,7 @@ No audio is redistributed, and no copyrighted audio is included in this reposito
 
 ## 6. Virtual qualification laboratory
 
-Implemented synthetic tests are in `tests/Backstage.Core.Tests/GhostPerformerTests.cs` [EXPERIMENTAL; CI result pending]:
+Implemented synthetic tests are in `tests/Backstage.Core.Tests/GhostPerformerTests.cs` [EXPERIMENTAL; CI passed at `235a29f`]:
 - Clock fresh/stale/fallback, metadata-only, manual tap, offset clamping, reset and invalid anchors.
 - Two MIDI inputs at once, repeated note-on, note-off release, velocity threshold, dead zone, sensitivity, invert.
 - Bank switching, macros, modifiers, disconnect cleanup, reconnect profile restoration, MIDI Learn, isolated domains.

@@ -8,7 +8,7 @@ An all-in-one companion for Clone Hero. Backstage aims to make five things easy:
 4. Install and organise them.
 5. Launch Clone Hero and play.
 
-**Status: Phase 1 implementation is in progress.** The .NET solution builds and its core and Windows-platform tests pass in CI on Windows, and the core tests pass on Ubuntu, for commit `92649a6` [CONFIRMED; GitHub Actions run]. Draft application code and tests remain experimental until the first-song flow is verified end to end. Physical Jaguar, adapter and MIDI hardware verification is still pending.
+**Status: Phase 1 implementation is in progress.** The .NET solution builds and its core and Windows-platform tests pass in CI on Windows, and the core tests pass on Ubuntu, for commit `235a29f` [CONFIRMED; GitHub Actions run]. Draft application code and tests remain experimental until the first-song flow is verified end to end. Physical Jaguar, adapter and MIDI hardware verification is still pending.
 
 ---
 

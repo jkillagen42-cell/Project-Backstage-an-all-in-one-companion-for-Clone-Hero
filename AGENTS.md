@@ -5,7 +5,7 @@ Read this file before you change anything in this repository.
 ## 1. Current state
 
 - Phase 1 implementation is underway against the six user-requested milestones; the first-song flow is still in progress.
-- .NET 8, WPF, SQLite and Velopack drafts exist under `src/` with tests under `tests/` [EXPERIMENTAL]. The solution builds and the core and Windows-platform tests pass in CI on Windows, and the core tests pass in CI on Ubuntu, for commit `92649a6` [CONFIRMED; GitHub Actions].
+- .NET 8, WPF, SQLite and Velopack drafts exist under `src/` with tests under `tests/` [EXPERIMENTAL]. The solution builds and the core and Windows-platform tests pass in CI on Windows, and the core tests pass in CI on Ubuntu, for commit `235a29f` [CONFIRMED; GitHub Actions].
 - Physical Jaguar, Xbox Wireless Adapter and MIDI-controller checks remain unverified; never imply hardware compatibility without a test result.
 - The product remains Windows 11 first, free, local-first and open source (GPL-3.0-or-later).
 - The previous Phase 0-only gate is superseded by the user's explicit request to continue implementation. Follow the six milestones in order and keep unsupported behavior clearly unverified.
