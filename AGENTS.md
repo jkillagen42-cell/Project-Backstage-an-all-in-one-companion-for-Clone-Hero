@@ -64,7 +64,7 @@ Future code (Phase 1+) is planned under `src/` and `tests/` as described in `ARC
 ## 6. Known constraints of this workspace
 
 - Git remote: `origin` → `https://github.com/jkillagen42-cell/Project-Backstage-an-all-in-one-companion-for-Clone-Hero.git` (branch `main`).
-- On 2026-12-19 the connected `gh` account (`CharlesFinnley`) had read-only access to the repository; `git push` returned HTTP 403. Check access before promising a push.
+- On 2026-12-19 the connected `gh` account (`CharlesFinnley`) pushed `main` and created 5 milestones and 26 issues. Before that, dry-run pushes to the empty repository returned HTTP 403. Check access and branch state before promising a push.
 - Terminal on this PC is Git Bash on Windows. Use POSIX commands and forward-slash paths.
 - Read-only hardware checks: PowerShell `Get-PnpDevice` filter for `Xbox|Wireless Adapter|Rock Band|ViGEm|vJoy`. Do not change devices, pair hardware, or install software without the user's request.
 

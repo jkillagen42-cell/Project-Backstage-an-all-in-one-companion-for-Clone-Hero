@@ -416,7 +416,7 @@ Genres and years come from each chart's `song.ini`, so they are only as complete
 | Q8 | Does Chorus Encore's `year` filter accept a decade range or only text? | Phase 2 | Send a test request with `source: "api"`. |
 | Q9 | Does Chorus Encore allow a third-party preview method? | Phase 2 | Look for docs; ask the maintainer. Until then, link out. |
 | Q10 | Can RB4InstrumentMapper run beside Clone Hero v1.1 without conflict (for diagnostics)? | Phase 3 | Start the mapper, open Clone Hero, check input. |
-| Q11 | Is the app account able to open issues or push to the repository? | Phase 0 | Attempted: push denied (403). See `CHANGELOG.md`. |
+| Q11 | Is the app account able to open issues or push to the repository? | Phase 0 | Tested: yes. `main` was pushed; 5 milestones and 26 issues were created. See `CHANGELOG.md`. |
 
 ---
 

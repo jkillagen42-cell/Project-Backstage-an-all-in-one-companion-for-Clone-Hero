@@ -27,10 +27,15 @@ Versioning follows [Semantic Versioning](https://semver.org/) once application c
 - Chorus Encore API v1 is public, keyless and rate-limited (50 requests per 30 s, 2 concurrent searches).
 - RhythmVerse has no public API documentation yet; use link-out first.
 
+### Repository
+- Pushed to `jkillagen42-cell/Project-Backstage-an-all-in-one-companion-for-Clone-Hero` on branch `main`.
+- Created milestones: M0 — Phase 0: Research and planning (#1, closed), M1 — Foundation (#2), M2 — Discover and Library (#3), M3 — Guitar and Setup (#4), M4 — Stats and Polish (#5).
+- Created issues #1–#25 for the proposed features and phases (attached to M1–M4). Issue #26 (Phase 0 documents) is closed.
+- Earlier push attempts failed with HTTP 403 because the repository was empty and the connected account showed read-only permissions. The first real push of the initial commit succeeded.
+
 ### Not done in this phase
 - No application code was written (Phase 0 scope).
-- Git push to `jkillagen42-cell/Project-Backstage-an-all-in-one-companion-for-Clone-Hero` failed with HTTP 403: the connected account `CharlesFinnley` has read-only access (`push: false`). The commit exists in the local repository and needs a collaborator invite or a push from an account with write access.
-- GitHub Issues and milestones: see the Phase 0 completion report for what the connected account could and could not create.
+- No hardware tests were run (the adapter was not active and the guitar was not connected).
 
 ### Notes
 - Facts, assumptions and experimental ideas are tagged throughout the documents.

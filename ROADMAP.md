@@ -78,8 +78,8 @@ Exit criteria:
 - No application code is written in this phase.
 
 Status notes:
-- Documentation is complete in the local repository.
-- Push to GitHub and GitHub Issues depend on repository write access. The connected account (`CharlesFinnley`) had read-only access on 2026-12-19. See `CHANGELOG.md`.
+- Documentation is complete and pushed to `main` on 2026-12-19.
+- Milestones M0–M4 (#1–#5) exist. Issues #1–#25 cover the proposed features and phases; issue #26 (Phase 0 documents) and milestone M0 are closed. See `CHANGELOG.md`.
 
 ---
 
