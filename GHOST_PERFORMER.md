@@ -131,6 +131,7 @@ Implemented synthetic tests are in `tests/Backstage.Core.Tests/GhostPerformerTes
 - JSON profile round trip, import validation and invalid JSON.
 - Correlation with a known 5 ms delay, onset detection on generated bursts, duplicate-playback muting, loopback feedback, clipping risk and stem preference.
 - Protocol session snapshot with a labelled metadata-only clock, duplicate-playback route plan, device/profile state and camel-case JSON contract; synthetic audio-correlation anchor through the session.
+- `Backstage.Cli ghost-lab [--json]` runs the simulated lab and prints synthetic correlation, onset, virtual MIDI, route and clock results; it says clearly that no physical hardware was used. [EXPERIMENTAL]
 
 Still needed before large implementation [PROPOSED]:
 - Local API host and client contract tests.

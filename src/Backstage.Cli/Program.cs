@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text;
 using Backstage.Core;
+using Backstage.Core.GhostPerformer;
 using Backstage.Platform;
 
 namespace Backstage.Cli;
@@ -27,6 +28,7 @@ public static class Program
                 "update-check" => await UpdateCheckAsync(rest),
                 "update" => await UpdateAsync(rest),
                 "rollback" => await RollbackAsync(rest),
+                "ghost-lab" => GhostLab(rest),
                 "version" => Version(),
                 _ => Help(cmd),
             };
@@ -72,6 +74,7 @@ public static class Program
               Backstage.Cli update-check [--channel X]                Check GitHub Releases for a Backstage update
               Backstage.Cli update                                    Download the newest Backstage update and restart
               Backstage.Cli rollback [--to X.Y.Z]                     Roll back the installed Backstage to an older release
+              Backstage.Cli ghost-lab [--json]                        Run the simulated Ghost Performer lab (no hardware)
               Backstage.Cli version                                   Print the Backstage version
 
             Exit codes: 0 success, 1 error, 2 usage.
@@ -325,6 +328,84 @@ public static class Program
         var r = await svc.RollbackAsync(to, p => Console.WriteLine($"  {p}%"));
         Console.WriteLine(r.Message);
         return r.Applied ? 0 : 1;
+    }
+
+    private static int GhostLab(List<string> rest)
+    {
+        bool json = rest.Contains("--json", StringComparer.OrdinalIgnoreCase);
+        Console.WriteLine("Ghost Performer virtual lab (SIMULATED; synthetic signals only)");
+        Console.WriteLine("No physical MIDI device, Clone Hero audio or target-PC capture was used.");
+
+        const int rate = 8000;
+        var random = new Random(42);
+        var reference = new float[2000];
+        for (int i = 0; i < reference.Length; i++) reference[i] = (float)(random.NextDouble() * 2 - 1) * 0.4f;
+        int delay = 40;
+        var capture = new float[reference.Length];
+        for (int i = delay; i < capture.Length; i++)
+            capture[i] = reference[i - delay] + (float)(random.NextDouble() - 0.5) * 0.01f;
+        var correlation = AudioSyncProbe.FindLag(reference, capture, rate, 400);
+        Console.WriteLine($"Correlation: lag={correlation.LagSamples} samples ({correlation.LagMs:0.00} ms; expected {delay * 1000.0 / rate:0.00} ms), confidence={correlation.Confidence:0.000}, reliable={correlation.IsReliable}");
+
+        double[] expected = { 100, 370, 510, 920 };
+        var pulses = new float[(int)(rate * 1.5)];
+        foreach (var onset in expected)
+        {
+            var start = (int)(onset / 1000.0 * rate);
+            var length = (int)(0.08 * rate);
+            for (int i = 0; i < length && start + i < pulses.Length; i++)
+            {
+                var envelope = Math.Min(1.0, i / (rate * 0.004));
+                pulses[start + i] += (float)(0.4 * envelope * Math.Sin(2 * Math.PI * 440.0 * i / rate));
+            }
+        }
+        var onsets = AudioSyncProbe.DetectOnsets(pulses, rate, threshold: 0.02, minGapMs: 60);
+        int matched = 0;
+        double worst = 0;
+        foreach (var ms in expected)
+        {
+            double best = double.MaxValue;
+            foreach (var found in onsets) best = Math.Min(best, Math.Abs(found - ms));
+            if (best <= 25) matched++;
+            if (best < double.MaxValue) worst = Math.Max(worst, best);
+        }
+        Console.WriteLine($"Onsets: found={onsets.Count}, matched={matched}/{expected.Length}, worst matched error={worst:0.0} ms");
+
+        var session = new GhostPerformanceSession(() => 0);
+        session.SetSong("Synthetic Test Song", "Synthetic Artist", "Synthetic Charter", "0123456789abcdef0123456789abcdef");
+        session.Midi.Devices.Connect("virtual-lx25", "Virtual Nektar Impact LX25+", "Nektar (simulated)", isVirtual: true);
+        session.Midi.AddProfile(new MidiProfile
+        {
+            Id = "virtual-live",
+            DeviceId = "virtual-lx25",
+            Mappings =
+            {
+                new MidiMapping
+                {
+                    Source = GhostMidiKeys.ForMessage(MidiMessageKind.NoteOn, 0, 36),
+                    Action = PerformanceAction.StrumDown,
+                },
+                new MidiMapping
+                {
+                    Source = GhostMidiKeys.ForMessage(MidiMessageKind.ControlChange, 0, 7),
+                    Action = PerformanceAction.Whammy,
+                    DeadZone = 0.05,
+                    Sensitivity = 1.2,
+                },
+            },
+        });
+        var strum = session.ProcessMidi(new MidiEvent("virtual-lx25", 1000, MidiMessageKind.NoteOn, 0, 36, 100));
+        var whammy = session.ProcessMidi(new MidiEvent("virtual-lx25", 2000, MidiMessageKind.ControlChange, 0, 7, 96));
+        Console.WriteLine($"MIDI (virtual): strum events={strum.Count}, whammy events={whammy.Count}, whammy value={(whammy.Count > 0 ? whammy[0].Value.ToString("0.00") : "none")}");
+        session.ClaimRoute(new AudioRouteClaim(AudioOwner.CloneHero, "speakers", null, true, false, 0.4));
+        session.ClaimRoute(new AudioRouteClaim(AudioOwner.PocketRemix, "speakers", null, true, false, 0.4));
+        session.Anchor(1000, SyncSource.AudioCorrelation, 0.95, 0);
+        var snapshot = session.Snapshot("speakers");
+        Console.WriteLine($"Route: active={snapshot.Route.ActiveOwner}, duplicate={snapshot.Route.DuplicatePlaybackPrevented}, muted=[{string.Join(", ", snapshot.Route.MutedOwners)}]");
+        Console.WriteLine($"Clock: quality={snapshot.Clock.Quality}, source={snapshot.Clock.Source}, confidence={snapshot.Clock.Confidence:0.000}");
+        if (json) Console.WriteLine(GhostApiCodec.Serialize(snapshot));
+        Console.WriteLine("End of simulated lab. These numbers are synthetic, not physical measurements.");
+        return 0;
     }
 
     private static int Version()
