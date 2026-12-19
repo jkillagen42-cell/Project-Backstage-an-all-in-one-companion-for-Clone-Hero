@@ -1,6 +1,6 @@
 # Project Backstage — Continuation Checkpoint
 
-- Status: first-song flow draft is present and the .NET solution builds and passes its tests in CI for commit `92649a6` [CONFIRMED; GitHub Actions]. Manual UI and physical-device verification are still pending.
+- Status: the .NET solution builds and passes its tests in CI for commit `4f4dc04` [CONFIRMED; GitHub Actions]. Manual UI and physical-device verification are still pending.
 - Stack: .NET 8, WPF, SQLite, Velopack and xUnit. No new dependencies were added.
 - The existing GitHub repository and its visibility remain unchanged.
 
@@ -9,13 +9,13 @@
 - The solution contains Core, Platform, CLI, WPF App, Core tests and Windows platform tests.
 - The first-song UI draft includes Chorus Encore search, filters, paging, cancellation, `.sng` installation, a library scan, Clone Hero discovery/launch, and settings backup/restore.
 - Safe download and `.sng` validation code includes synthetic regression tests.
-- A Windows build/test and Ubuntu Core-test workflow exists. For commit `92649a6`, the Windows job (build, core tests and platform tests) and the Ubuntu `core-linux` job (core tests) passed [CONFIRMED; GitHub Actions]. The exact test counts were not read from the run logs.
-- The selected Ghost Performer architecture is independent apps with a documented loopback-only local API [PROPOSED; `GHOST_PERFORMER.md`]. The experimental core module (`Backstage.Core.GhostPerformer/`, `GhostPerformerTests.cs`) is present in the working tree. It has not yet been verified by CI.
-- The remaining requested milestones—the local API host, Backstage Ghost Performer UI, simulated device states, large-library responsiveness, update recovery, unified controller setup, Windows/Linux capture adapters and MIDI mapping—are not fully implemented.
+- A Windows build/test and Ubuntu Core-test workflow exists. For commit `4f4dc04`, the Windows job (build, core tests and platform tests) and the Ubuntu `core-linux` job (core tests) passed [CONFIRMED; GitHub Actions]. The exact test counts were not read from the run logs.
+- The selected Ghost Performer architecture is independent apps with a documented loopback-only local API [PROPOSED; `GHOST_PERFORMER.md`]. The experimental core module (`Backstage.Core.GhostPerformer/`, `GhostPerformerTests.cs`) was verified by CI at `4f4dc04`. The in-process `ghost/v1` state snapshot contract (`GhostPerformanceSession`) is added and awaiting its own CI result.
+- The remaining requested milestones—the loopback HTTP host, Backstage Ghost Performer UI, simulated device states, large-library responsiveness, update recovery, unified controller setup, Windows/Linux capture adapters and MIDI mapping—are not fully implemented.
 
 ## Verification boundary
 
-- The solution builds and the core and platform tests pass in CI on Windows and the core tests pass in CI on Ubuntu for `92649a6` [CONFIRMED]. The WPF screens themselves have not been checked by a person or a UI test.
+- The solution builds and the core and platform tests pass in CI on Windows and the core tests pass in CI on Ubuntu for `4f4dc04` [CONFIRMED]. The WPF screens themselves have not been checked by a person or a UI test.
 - No real chart or song asset is included in the repository. A live authorized chart install and Clone Hero scan have not been verified.
 - The Rock Band 4 Jaguar and Xbox Wireless Adapter are the requested hardware target. Physical pairing, guitar input, and Nektar Impact LX25+ behavior remain unverified.
 - Simulation must be clearly labelled as simulated; it cannot be used to claim physical compatibility.

@@ -10,6 +10,7 @@ Versioning follows [Semantic Versioning](https://semver.org/); the experimental 
 - Selected independent apps with a documented loopback-only local API (`GHOST_PERFORMER.md`), so Backstage stays GPL-3.0-or-later and no Pocket Remix `UNLICENSED` source is copied.
 - Added `Backstage.Core.GhostPerformer`: `GhostPerformanceClock` (anchors, confidence, drift, user offset and labelled fallbacks), `MidiPerformanceEngine` (multiple devices, JSON profiles, banks, macros, modifiers, MIDI Learn, reconnect and isolated control domains), `AudioSyncProbe` (synthetic correlation and onset detection), `AudioRoutePlanner`, `SongAudioPolicy` and the timer-based `GhostMidiClock`.
 - Added synthetic xUnit tests in `GhostPerformerTests.cs`. They have not yet been verified by CI; physical hardware, Clone Hero gameplay, the local API host and Windows/Linux audio capture adapters remain unverified.
+- Added the in-process `ghost/v1` snapshot contract (`GhostPerformanceSession`, `GhostApiCodec`) and synthetic tests; the loopback HTTP host, event stream and token file are not built yet.
 
 ### Fixed (baseline repair, 2026-12-19)
 - `SafeDownloader` removes only the destination folder it created, so a failed or cancelled download no longer deletes an existing empty folder. Restored the stricter cleanup assertions in `DownloadAndSngTests`.

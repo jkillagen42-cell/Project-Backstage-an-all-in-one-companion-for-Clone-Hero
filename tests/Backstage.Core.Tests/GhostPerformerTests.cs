@@ -458,3 +458,68 @@ public class GhostAudioSyncTests
         Assert.Equal(SongAudioSource.LoopbackCapture, SongAudioPolicy.Choose(false, false, false));
     }
 }
+
+public class GhostPerformanceSessionTests
+{
+    [Fact]
+    public void Snapshot_has_protocol_clock_route_and_devices()
+    {
+        double now = 0;
+        var session = new GhostPerformanceSession(() => now);
+        session.SetSong("Test Song", "Artist", "Charter", "0123456789abcdef0123456789abcdef");
+        session.Midi.Devices.Connect("nano", "Nektar Impact LX25+", "Nektar");
+        session.Midi.AddProfile(new MidiProfile
+        {
+            Id = "live",
+            DeviceId = "nano",
+            Mappings =
+            {
+                new MidiMapping
+                {
+                    Source = GhostMidiKeys.ForMessage(MidiMessageKind.NoteOn, 0, 60),
+                    Action = PerformanceAction.Fret1,
+                },
+            },
+        });
+        session.ClaimRoute(new AudioRouteClaim(AudioOwner.CloneHero, "speakers", null, true, false, 0.3));
+        session.ClaimRoute(new AudioRouteClaim(AudioOwner.PocketRemix, "speakers", null, true, false, 0.3));
+        session.Anchor(2500, SyncSource.MetadataOnly, 0.9, now);
+
+        var snapshot = session.Snapshot("speakers");
+
+        Assert.Equal("ghost/v1", snapshot.Protocol);
+        Assert.True(snapshot.Clock.IsFallback);
+        Assert.Equal(SyncFallback.MetadataOnly, snapshot.Clock.Fallback);
+        Assert.Equal(AudioOwner.CloneHero, snapshot.Route.ActiveOwner);
+        Assert.True(snapshot.Route.DuplicatePlaybackPrevented);
+        Assert.Single(snapshot.Devices);
+        Assert.Equal("live", snapshot.Devices[0].ProfileId);
+        Assert.Equal("Test Song", snapshot.Song.Name);
+
+        var json = GhostApiCodec.Serialize(snapshot);
+        using var doc = JsonDocument.Parse(json);
+        Assert.Equal("ghost/v1", doc.RootElement.GetProperty("protocol").GetString());
+        Assert.Equal("MetadataOnly", doc.RootElement.GetProperty("clock").GetProperty("fallback").GetString());
+        Assert.Equal("CloneHero", doc.RootElement.GetProperty("route").GetProperty("activeOwner").GetString());
+        Assert.Equal("Test Song", doc.RootElement.GetProperty("song").GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public void Session_anchors_from_synthetic_audio_correlation_only_when_reliable()
+    {
+        var random = new Random(7);
+        var reference = new float[1200];
+        for (int i = 0; i < reference.Length; i++) reference[i] = (float)(random.NextDouble() * 2 - 1) * 0.4f;
+        var capture = new float[reference.Length];
+        for (int i = 20; i < capture.Length; i++) capture[i] = reference[i - 20];
+        var session = new GhostPerformanceSession(() => 0);
+
+        var result = session.AnchorFromCorrelation(4000, reference, capture, 8000, 200, 0);
+
+        Assert.True(result.IsReliable);
+        var estimate = session.Clock.Get(0);
+        Assert.Equal(SyncSource.AudioCorrelation, estimate.Source);
+        Assert.InRange(estimate.PositionMs, 4001, 4004);
+        Assert.Equal(SyncQuality.High, estimate.Quality);
+    }
+}

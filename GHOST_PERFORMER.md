@@ -37,12 +37,14 @@ Rules kept from `AGENTS.md`: no game memory reads, injection, OCR, executable pa
 
 The local API carries session state, timing estimates, MIDI map metadata and control intents. It does not carry raw audio or raw MIDI streams, so a local socket delay cannot add audio latency. MIDI timing stays in the process that owns the MIDI device. [PROPOSED]
 
-Planned endpoints (not implemented yet; no network call is made today) [PROPOSED]:
+Planned endpoints (the HTTP host is not built yet; no network call is made today) [PROPOSED]:
 - `GET /ghost/v1/state` — clock estimate, source, confidence, fallback, active song metadata and audio-route owner.
 - `GET /ghost/v1/events` — server-sent JSON events for clock, route and mapping changes.
 - `POST /ghost/v1/clock/anchor` — an app sends a verified anchor with source and confidence.
 - `POST /ghost/v1/route/claim` — an app claims playback or capture on an output.
 - `POST /ghost/v1/midi/intent` — a remote control asks for a performance action; the host decides whether to route it.
+
+`GhostPerformanceSession` and `GhostApiCodec` (in `GhostPerformanceSession.cs`) now provide the in-process `/ghost/v1/state` contract model: a camel-case JSON snapshot with protocol version, song metadata, clock estimate, route decision and device/profile list [EXPERIMENTAL]. The loopback HTTP host, event stream and per-run token file are still [PROPOSED; not built].
 
 Bind to `127.0.0.1` only. Use a random per-run token file readable only by the user. No cloud endpoint, account or telemetry. [PROPOSED]
 
@@ -128,6 +130,7 @@ Implemented synthetic tests are in `tests/Backstage.Core.Tests/GhostPerformerTes
 - Bank switching, macros, modifiers, disconnect cleanup, reconnect profile restoration, MIDI Learn, isolated domains.
 - JSON profile round trip, import validation and invalid JSON.
 - Correlation with a known 5 ms delay, onset detection on generated bursts, duplicate-playback muting, loopback feedback, clipping risk and stem preference.
+- Protocol session snapshot with a labelled metadata-only clock, duplicate-playback route plan, device/profile state and camel-case JSON contract; synthetic audio-correlation anchor through the session.
 
 Still needed before large implementation [PROPOSED]:
 - Local API host and client contract tests.
