@@ -37,6 +37,9 @@
                             <DataTrigger Binding="{Binding SelectedSection}" Value="Controller Center">
                                 <Setter Property="ContentTemplate" Value="{DynamicResource ControllerTemplate}" />
                             </DataTrigger>
+                            <DataTrigger Binding="{Binding SelectedSection}" Value="Ghost Performer">
+                                <Setter Property="ContentTemplate" Value="{DynamicResource GhostTemplate}" />
+                            </DataTrigger>
                             <DataTrigger Binding="{Binding SelectedSection}" Value="Settings">
                                 <Setter Property="ContentTemplate" Value="{DynamicResource SettingsTemplate}" />
                             </DataTrigger>
@@ -389,6 +392,86 @@
                         <TextBlock Text="{Binding ControllerGuide}" TextWrapping="Wrap" />
                         <TextBlock Text="{Binding ControllerProbeStatus}" Foreground="{StaticResource CreamDim}" Margin="0,8,0,0" TextWrapping="Wrap" />
                         <TextBlock Text="{Binding ControllerSimulatedState}" Foreground="{StaticResource CreamDim}" Margin="0,6,0,0" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="GhostTemplate">
+            <StackPanel>
+                <TextBlock Text="Ghost Performer" Style="{StaticResource Title}" />
+                <TextBlock Text="Loopback-only ghost/v1 API, clock anchors, route claims and MIDI intents. The session starts simulated and metadata-only; no physical audio capture adapter is built yet." Style="{StaticResource Subtitle}" />
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Loopback API" Style="{StaticResource SectionHeader}" />
+                        <WrapPanel>
+                            <Button Content="Start loopback API" Command="{Binding StartGhostHostCommand}" Style="{StaticResource GoldButton}" Margin="0,0,8,6" />
+                            <Button Content="Stop loopback API" Command="{Binding StopGhostHostCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                            <Button Content="Refresh state" Command="{Binding RefreshGhostSnapshotCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                        </WrapPanel>
+                        <TextBlock Text="{Binding GhostStatus}" Margin="0,6,0,0" />
+                        <TextBlock Text="{Binding GhostHostUrl}" Foreground="{StaticResource Gold}" Margin="0,6,0,0" />
+                        <TextBlock Text="{Binding GhostTokenFileText}" Foreground="{StaticResource CreamDim}" Margin="0,4,0,0" />
+                        <TextBlock Text="Binds 127.0.0.1 only. Every request needs the per-run token in a user-owned file (Authorization: Bearer &lt;token&gt; or X-Ghost-Token). No external network call, account or telemetry." Foreground="{StaticResource CreamDim}" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Clock and audio routing" Style="{StaticResource SectionHeader}" />
+                        <WrapPanel>
+                            <TextBlock Text="Manual tap position (ms)" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBox Width="100" Text="{Binding GhostManualPosition, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputBox}" Margin="0,0,8,6" AutomationProperties.Name="Manual tap position in milliseconds" />
+                            <Button Content="Send manual tap correction" Command="{Binding GhostManualTapCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                        </WrapPanel>
+                        <WrapPanel>
+                            <TextBlock Text="Output device id" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBox Width="160" Text="{Binding GhostOutputDevice, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputBox}" Margin="0,0,8,6" AutomationProperties.Name="Output device id" />
+                            <Button Content="Claim Clone Hero playback" Command="{Binding GhostClaimCloneHeroCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                            <Button Content="Claim Pocket Remix playback" Command="{Binding GhostClaimPocketRemixCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                            <Button Content="Claim Ghost Performer capture" Command="{Binding GhostClaimGhostPerformerCaptureCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                        </WrapPanel>
+                        <TextBlock Text="{Binding GhostRouteText}" Foreground="{StaticResource Gold}" Margin="0,4,0,0" />
+                        <TextBlock Text="Route claims are a policy plan (one playback owner, muted others, loopback feedback and clipping risk). They do not change an audio device or mute another app." Foreground="{StaticResource CreamDim}" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="MIDI intents" Style="{StaticResource SectionHeader}" />
+                        <WrapPanel>
+                            <ComboBox Width="160" ItemsSource="{Binding GhostActions}" SelectedItem="{Binding SelectedGhostAction, Mode=TwoWay}" Style="{StaticResource Combo}" Margin="0,0,8,6" AutomationProperties.Name="Ghost MIDI intent action" />
+                            <TextBox Width="150" Text="{Binding GhostMidiDeviceId, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputBox}" Margin="0,0,8,6" ToolTip="Device id for the intent (ghost-api accepts any connected session)" AutomationProperties.Name="Ghost MIDI intent device id" />
+                            <Button Content="Send MIDI intent" Command="{Binding GhostSendIntentCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                            <Button Content="Disconnect simulated MIDI device" Command="{Binding GhostDisconnectMidiCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                            <Button Content="Reconnect simulated MIDI device" Command="{Binding GhostReconnectMidiCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                        </WrapPanel>
+                        <TextBlock Text="Intents are accepted only when a MIDI device is connected (a simulated Nektar Impact LX25+ device is connected when the host starts). Accepted intents publish virtual MIDI action events. Physical MIDI input is untested." Foreground="{StaticResource CreamDim}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Pocket Remix Studio" Style="{StaticResource SectionHeader}" />
+                        <WrapPanel>
+                            <Button Content="Open Pocket Remix Studio" Command="{Binding OpenPocketRemixStudioCommand}" Style="{StaticResource GoldButton}" Margin="0,0,8,6" />
+                        </WrapPanel>
+                        <TextBlock Text="Pocket Remix Studio is a separate UNLICENSED app. Backstage shares only the documented ghost/v1 protocol, never source code. Its own MIDI layer, mixer, sampler and sequencer stay in that app until a ghost/v1 client is added there." Foreground="{StaticResource CreamDim}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Event stream log" Style="{StaticResource SectionHeader}" />
+                        <TextBlock Text="{Binding GhostEventLog}" Foreground="{StaticResource CreamDim}" TextWrapping="Wrap" />
+                        <TextBlock Text="GET /ghost/v1/state, GET /ghost/v1/events (server-sent events), POST /ghost/v1/clock/anchor, POST /ghost/v1/route/claim, POST /ghost/v1/midi/intent" Foreground="{StaticResource CreamDim}" Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Current state snapshot (ghost/v1 JSON)" Style="{StaticResource SectionHeader}" />
+                        <TextBox Text="{Binding GhostStateJson, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputBox}" AcceptsReturn="True" TextWrapping="Wrap" IsReadOnly="True" Height="200" AutomationProperties.Name="Ghost Performer state snapshot" />
                     </StackPanel>
                 </Border>
             </StackPanel>

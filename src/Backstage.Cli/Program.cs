@@ -29,6 +29,7 @@ public static class Program
                 "update" => await UpdateAsync(rest),
                 "rollback" => await RollbackAsync(rest),
                 "ghost-lab" => GhostLab(rest),
+                "ghost-host" => await GhostHostAsync(rest),
                 "controller-center" => ControllerCenter(rest),
                 "version" => Version(),
                 _ => Help(cmd),
@@ -76,6 +77,7 @@ public static class Program
               Backstage.Cli update                                    Download the newest Backstage update and restart
               Backstage.Cli rollback [--to X.Y.Z]                     Roll back the installed Backstage to an older release
               Backstage.Cli ghost-lab [--json]                        Run the simulated Ghost Performer lab (no hardware)
+              Backstage.Cli ghost-host [--port N]                     Run the loopback-only Ghost Performer API (127.0.0.1)
               Backstage.Cli controller-center [--model X] [--json]     Read-only Controller Center diagnosis (no changes)
               Backstage.Cli version                                   Print the Backstage version
 
@@ -407,6 +409,34 @@ public static class Program
         Console.WriteLine($"Clock: quality={snapshot.Clock.Quality}, source={snapshot.Clock.Source}, confidence={snapshot.Clock.Confidence:0.000}");
         if (json) Console.WriteLine(GhostApiCodec.Serialize(snapshot));
         Console.WriteLine("End of simulated lab. These numbers are synthetic, not physical measurements.");
+        return 0;
+    }
+
+    private static async Task<int> GhostHostAsync(List<string> rest)
+    {
+        int port = 0;
+        for (int i = 0; i < rest.Count - 1; i++)
+            if (rest[i] == "--port" && int.TryParse(rest[i + 1], out var parsed)) port = parsed;
+
+        var session = new GhostPerformanceSession(() => Environment.TickCount64);
+        session.SetSong("Synthetic Test Song", "Synthetic Artist", "Synthetic Charter", "0123456789abcdef0123456789abcdef");
+        session.Midi.Devices.Connect("virtual-lx25", "Virtual Nektar Impact LX25+", "Nektar (simulated)", isVirtual: true);
+
+        await using var host = new GhostApiHost(session, tokenFilePath: BackstagePaths.GhostTokenFile, port: port);
+        host.Start();
+        Console.WriteLine($"Ghost Performer loopback API (simulated session): {host.BaseUrl}");
+        Console.WriteLine($"Token file: {host.TokenFilePath}");
+        Console.WriteLine("Endpoints: GET /ghost/v1/state, GET /ghost/v1/events, POST /ghost/v1/clock/anchor, POST /ghost/v1/route/claim, POST /ghost/v1/midi/intent");
+        Console.WriteLine("Loopback only, token required on every request. No physical audio or MIDI device is used. Press Ctrl+C to stop.");
+
+        using var wait = new ManualResetEventSlim(false);
+        Console.CancelKeyPress += (_, e) =>
+        {
+            e.Cancel = true;
+            wait.Set();
+        };
+        wait.Wait();
+        await host.StopAsync();
         return 0;
     }
 

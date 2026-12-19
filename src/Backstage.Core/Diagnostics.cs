@@ -15,6 +15,8 @@ public static class BackstagePaths
     public static string ControllersDir => Path.Combine(DataRoot, "controllers");
     public static string ControllerProfilesFile => Path.Combine(ControllersDir, "profiles.json");
     public static string MidiProfileFile => Path.Combine(ControllersDir, "midi-profile.json");
+    public static string GhostDir => Path.Combine(DataRoot, "ghost");
+    public static string GhostTokenFile => Path.Combine(GhostDir, "token");
 }
 
 public enum GameVersionSource { VersionJson, Registry, FolderName, Unknown }

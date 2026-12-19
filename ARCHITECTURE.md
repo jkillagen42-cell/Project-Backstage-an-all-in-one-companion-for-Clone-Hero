@@ -244,7 +244,7 @@ See `GHOST_PERFORMER.md`. The selected option is independent applications that t
 - Playback position comes from audio correlation or onset anchors, then chart timing, manual tap and a clearly labelled metadata-only fallback. Clone Hero's `currentsong.txt` remains metadata only [CONFIRMED]. No game memory reads, injection, OCR or executable patching.
 - MIDI supports several connected inputs, editable JSON profiles with import/export, banks selected by program change, macros, momentary modifiers, MIDI Learn, virtual devices and reconnect profile restoration. Live performance controls and Clone Hero controls stay in separate domains. [EXPERIMENTAL]
 - Audio routing allows one playback owner per output and flags duplicate playback, loopback feedback and summed-peak clipping. Original stems and preloaded song data come first; Demucs stays optional. [EXPERIMENTAL]
-- The local API host and the Windows/Linux capture adapters are not built yet. Physical hardware, Clone Hero gameplay and target-PC audio latency remain unverified.
+- The loopback API host (`GhostApiHost`, `GhostApiClient`), per-run token file, event stream, CLI `ghost-host` and the Backstage Ghost Performer screen are built in the code draft [EXPERIMENTAL; CI pending]. The Windows/Linux audio capture adapters and the Pocket Remix Studio ghost/v1 client are not built yet. Physical hardware, Clone Hero gameplay and target-PC audio latency remain unverified.
 
 ### 4.12 Controller Center (unified)
 
@@ -277,6 +277,8 @@ Rules:
   controllers\
     profiles.json             saved controller profiles (kind, path, auto-reconnect)
     midi-profile.json         saved MIDI Learn profile (assumed templates and edits)
+  ghost\
+    token                     per-run loopback API token (user-only; removed on stop)
   logs\                       rolling local logs (no telemetry, auto-pruned)
   cache\
     search\                   cached source results (expiring)
@@ -355,7 +357,7 @@ UpdateService.CheckAsync() every 24h or on demand
 | `https://clonehero.net/...` | Links to EULA, releases, launcher | None | Open in browser. |
 | Windows PnP / SetupAPI | Adapter and device status | None for reads | No admin for status reads [ASSUMPTION Q]. |
 | XInput | Read virtual controller for diagnostics | None | Works only with a mapped virtual pad [EXPERIMENTAL]. |
-| `127.0.0.1` loopback local API | Ghost Performer state and control intents between Backstage, the CLI and other local apps | Per-run token file (proposed) | Loopback only; not an external network call; host not built yet [PROPOSED]. |
+| `127.0.0.1` loopback local API | Ghost Performer state, server-sent events and control intents between Backstage, the CLI and other local apps | Per-run token file (`%LOCALAPPDATA%\Backstage\ghost\token`) | Loopback only (`GhostApiHost` binds `127.0.0.1`); not an external network call; implemented in the code draft, CI pending [EXPERIMENTAL]. |
 
 No other external network calls. No analytics, crash upload, ads or account services [PROPOSED].
 
