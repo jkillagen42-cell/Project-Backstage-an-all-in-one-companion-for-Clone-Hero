@@ -94,7 +94,9 @@ public static class ControllerLinks
 
 public sealed record ServiceSnapshot(string Name, string DisplayName, string State, bool Installed)
 {
+    public string StartMode { get; init; } = "";
     public bool IsRunning => Installed && string.Equals(State, "Running", StringComparison.OrdinalIgnoreCase);
+    public bool IsDisabled => string.Equals(StartMode, "Disabled", StringComparison.OrdinalIgnoreCase);
 }
 
 public sealed record AdapterDriverSnapshot(string? Provider, string? Version, int ProblemCode, string? DriverDate, string? InfName)
@@ -122,6 +124,7 @@ public sealed record ControllerProbeSnapshot
     public AdapterDriverSnapshot? AdapterDriver { get; init; }
     public ServiceSnapshot? AdapterService { get; init; }
     public ServiceSnapshot? GameInputService { get; init; }
+    public ServiceSnapshot? AccessoryService { get; init; }
     public IReadOnlyList<PairedControllerSnapshot> PairedControllers { get; init; } = Array.Empty<PairedControllerSnapshot>();
     public LegacyToolSnapshot Rb4InstrumentMapper { get; init; } = new("RB4InstrumentMapper", false, null, null);
     public LegacyToolSnapshot ViGEmBus { get; init; } = new("ViGEmBus", false, null, null);
@@ -173,6 +176,7 @@ public enum RepairActionKind
     OpenWindowsUpdate,
     OpenBluetoothSettings,
     OpenJoyCpl,
+    OpenServices,
     InstallViGEmBus,
     InstallRb4InstrumentMapper,
     OpenFirmwareInstructions,
@@ -273,6 +277,7 @@ public static class ControllerCenterRules
                 "This is the adapter's driver service. If it is stopped, check the adapter in Device Manager and restart the PC."));
             checks.Add(ServiceCheck("Xbox Game Input service (xboxgip)", snapshot.GameInputService, sim,
                 "Xbox Game Input Protocol driver, used by Xbox One instruments. The Clone Hero wiki reports that on Windows 11 Microsoft GameInput can block RB4InstrumentMapper [REPORTED]."));
+            checks.Add(AccessoryServiceCheck(snapshot.AccessoryService, sim));
         }
 
         // Paired controller
@@ -650,6 +655,13 @@ public static class ControllerCenterRules
                 true, false, ""));
         }
 
+        if (wireless && snapshot.AccessoryService is { IsDisabled: true })
+        {
+            actions.Add(new ControllerRepairAction(RepairActionKind.OpenServices, "Check Xbox Accessory Management Service in Services",
+                "Xbox Accessory Management Service (XboxGipSvc) is Disabled. If Xbox controllers or accessories fail, set it to Manual (Trigger Start) in Services (services.msc), or reset the Xbox Accessories app.",
+                false, false, "Read-only report. Backstage does not modify Windows services."));
+        }
+
         if (install is null)
         {
             actions.Add(new ControllerRepairAction(RepairActionKind.OpenCloneHero, "Install or open Clone Hero",
@@ -690,6 +702,23 @@ public static class ControllerCenterRules
         }
 
         return actions;
+    }
+
+    private static DiagnosticCheck AccessoryServiceCheck(ServiceSnapshot? service, string sim)
+    {
+        const string context = "Xbox Accessory Management Service. Windows defaults it to Manual (Trigger Start). Hardening baselines sometimes disable it; when disabled, Xbox controllers and accessories may stop working [REPORTED]. Backstage only reads it and does not change Windows services.";
+        const string name = "Xbox Accessory Management Service (XboxGipSvc)";
+        if (service is null)
+            return new DiagnosticCheck(name, "UNVERIFIED", sim + "Service state was not read. " + context);
+        if (!service.Installed)
+            return new DiagnosticCheck(name, "WARN", sim + service.DisplayName + " is not installed. The Xbox Accessories app can reinstall or reset it. " + context);
+        if (service.IsDisabled)
+            return new DiagnosticCheck(name, "WARN",
+                sim + service.DisplayName + " is Disabled. If Xbox controllers or accessories do not work, open Services (services.msc) and set it to Manual (Trigger Start), or reset the Xbox Accessories app. Backstage makes no changes. " + context);
+        if (service.IsRunning)
+            return new DiagnosticCheck(name, "OK", sim + service.DisplayName + " is running (" + service.StartMode + "). " + context);
+        return new DiagnosticCheck(name, "OK",
+            sim + service.DisplayName + " is " + service.State + " (StartMode: " + (string.IsNullOrWhiteSpace(service.StartMode) ? "unknown" : service.StartMode) + "). Stopped is normal for Manual (Trigger Start) when no accessory is active. " + context);
     }
 
     private static DiagnosticCheck ServiceCheck(string name, ServiceSnapshot? service, string sim, string context)
@@ -779,6 +808,7 @@ public static class ControllerProbeFactory
         var driver = new AdapterDriverSnapshot("Simulated", "simulated", adapterOk ? 0 : 10, null, null);
         var adapterService = new ServiceSnapshot("mt7612US", "Simulated Xbox Wireless Adapter driver service", adapterOk ? "Running" : "Stopped", true);
         var gameInput = new ServiceSnapshot("xboxgip", "Simulated Xbox Game Input Protocol Driver", "Running", true);
+        var accessory = new ServiceSnapshot("XboxGipSvc", "Xbox Accessory Management Service", "Stopped", true) { StartMode = "Manual" };
 
         var paired = new List<PairedControllerSnapshot>();
         foreach (var controller in lab.Detect().Controllers)
@@ -800,6 +830,7 @@ public static class ControllerProbeFactory
             AdapterDriver = driver,
             AdapterService = adapterService,
             GameInputService = gameInput,
+            AccessoryService = accessory,
             PairedControllers = paired,
             Rb4InstrumentMapper = new LegacyToolSnapshot("RB4InstrumentMapper", legacyToolsInstalled, legacyToolsInstalled ? "simulated v5.3.0" : null, null),
             ViGEmBus = new LegacyToolSnapshot("ViGEmBus", legacyToolsInstalled, legacyToolsInstalled ? "simulated v1.22.0" : null, null),

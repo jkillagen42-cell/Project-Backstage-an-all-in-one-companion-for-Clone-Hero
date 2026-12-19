@@ -13,6 +13,7 @@ public static class WindowsControllerProbe
 {
     public const string AdapterServiceName = "mt7612US";
     public const string GameInputServiceName = "xboxgip";
+    public const string AccessoryServiceName = "XboxGipSvc";
 
     public static ControllerProbeSnapshot Probe(CloneHeroInstall? install = null)
     {
@@ -25,6 +26,7 @@ public static class WindowsControllerProbe
             AdapterDriver = driver,
             AdapterService = ReadService(AdapterServiceName, "Xbox Wireless Adapter driver service"),
             GameInputService = ReadService(GameInputServiceName, "Xbox Game Input Protocol Driver"),
+            AccessoryService = ReadWin32Service(AccessoryServiceName, "Xbox Accessory Management Service"),
             PairedControllers = ReadPairedControllers(),
             Rb4InstrumentMapper = ReadUninstallTool("RB4InstrumentMapper", "RB4InstrumentMapper"),
             ViGEmBus = ReadUninstallTool("ViGEm", "ViGEmBus"),
@@ -42,7 +44,7 @@ public static class WindowsControllerProbe
         try
         {
             using var searcher = new ManagementObjectSearcher(
-                "SELECT Name, PNPDeviceID, Status, ConfigManagerErrorCode, Service FROM Win32_PnPEntity WHERE " + AdapterWhereClause);
+                "SELECT Name, PNPDeviceID, Status, ConfigManagerErrorCode, Service FROM Win32_PnPEntity WHERE " + WindowsDeviceProbe.AdapterWhereClause);
             using var results = searcher.Get();
             foreach (ManagementObject mo in results)
             {
@@ -66,7 +68,7 @@ public static class WindowsControllerProbe
         try
         {
             using var searcher = new ManagementObjectSearcher(
-                "SELECT DeviceID, DriverVersion, DriverProviderName, DriverDate, InfName FROM Win32_PnPSignedDriver WHERE " + AdapterWhereClause);
+                "SELECT DeviceID, DriverVersion, DriverProviderName, DriverDate, InfName FROM Win32_PnPSignedDriver WHERE " + WindowsDeviceProbe.AdapterWhereClause);
             using var results = searcher.Get();
             foreach (ManagementObject mo in results)
             {
@@ -99,6 +101,31 @@ public static class WindowsControllerProbe
                 var state = mo["State"] as string ?? "Unknown";
                 var display = mo["DisplayName"] as string;
                 return new ServiceSnapshot(name, string.IsNullOrWhiteSpace(display) ? displayName : Blank(display)!, state, true);
+            }
+            return new ServiceSnapshot(name, displayName, "Not installed", false);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static ServiceSnapshot? ReadWin32Service(string name, string displayName)
+    {
+        try
+        {
+            using var searcher = new ManagementObjectSearcher(
+                $"SELECT Name, DisplayName, State, StartMode FROM Win32_Service WHERE Name = '{name}'");
+            using var results = searcher.Get();
+            foreach (ManagementObject mo in results)
+            {
+                var state = mo["State"] as string ?? "Unknown";
+                var mode = mo["StartMode"] as string ?? "";
+                var display = mo["DisplayName"] as string;
+                return new ServiceSnapshot(name, string.IsNullOrWhiteSpace(display) ? displayName : Blank(display)!, state, true)
+                {
+                    StartMode = mode,
+                };
             }
             return new ServiceSnapshot(name, displayName, "Not installed", false);
         }

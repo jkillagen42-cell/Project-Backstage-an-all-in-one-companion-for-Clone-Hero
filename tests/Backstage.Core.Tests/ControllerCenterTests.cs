@@ -67,10 +67,10 @@ public class ControllerCenterTests
         Assert.Contains(report.Health, c => c.Name == "RB4InstrumentMapper" && c.Status == "WARN");
         Assert.Contains(report.Health, c => c.Name == "ViGEmBus" && c.Status == "WARN");
 
-        var vigem = Assert.Single(report.Repairs.Where(r => r.Kind == RepairActionKind.InstallViGEmBus));
+        var vigem = Assert.Single(report.Repairs, r => r.Kind == RepairActionKind.InstallViGEmBus);
         Assert.True(vigem.RequiresConfirmation);
         Assert.True(vigem.RequiresAdmin);
-        var mapper = Assert.Single(report.Repairs.Where(r => r.Kind == RepairActionKind.InstallRb4InstrumentMapper));
+        var mapper = Assert.Single(report.Repairs, r => r.Kind == RepairActionKind.InstallRb4InstrumentMapper);
         Assert.True(mapper.RequiresConfirmation);
         Assert.True(mapper.RequiresAdmin);
         Assert.Contains(report.Repairs, r => r.Kind == RepairActionKind.OpenJoyCpl);
@@ -95,7 +95,7 @@ public class ControllerCenterTests
         Assert.Contains(report.Repairs, r => r.Kind == RepairActionKind.OpenDeviceManager);
         Assert.Contains(report.Repairs, r => r.Kind == RepairActionKind.OpenWindowsUpdate);
         Assert.Contains(report.Repairs, r => r.Kind == RepairActionKind.OpenBluetoothSettings);
-        var firmware = Assert.Single(report.Repairs.Where(r => r.Kind == RepairActionKind.OpenFirmwareInstructions));
+        var firmware = Assert.Single(report.Repairs, r => r.Kind == RepairActionKind.OpenFirmwareInstructions);
         Assert.False(firmware.RequiresConfirmation);
         Assert.Contains(report.Wizard, s => s.Id == "adapter" && s.Status == "CURRENT");
         Assert.Contains(report.Wizard, s => s.Title.Contains("sync") && s.Detail.Contains("D-pad") && s.Detail.Contains("Everything else"));
@@ -147,11 +147,11 @@ public class ControllerCenterTests
         Assert.Contains(report.Health, c => c.Name == "Adapter service (mt7612US)" && c.Status == "WARN");
         Assert.Contains(report.Health, c => c.Name == "Xbox Game Input service (xboxgip)" && c.Status == "WARN");
         Assert.Contains(report.Health, c => c.Name == "Paired guitar" && c.Status == "OK");
-        var restart = Assert.Single(report.Repairs.Where(r => r.Kind == RepairActionKind.RestartPc));
+        var restart = Assert.Single(report.Repairs, r => r.Kind == RepairActionKind.RestartPc);
         Assert.True(restart.RequiresConfirmation);
         Assert.False(restart.RequiresAdmin);
-        Assert.Contains(restart.Description, "mt7612US");
-        Assert.Contains(restart.Description, "xboxgip");
+        Assert.Contains("mt7612US", restart.Description);
+        Assert.Contains("xboxgip", restart.Description);
         Assert.Contains(report.Repairs, r => r.Kind == RepairActionKind.OpenDeviceManager);
     }
 
@@ -374,6 +374,47 @@ public class ControllerCenterTests
         Assert.Equal(4, XInputDecoder.Decode(0, 0, 0, 179, 0, 0, 0, 0, 0).PickupPosition);
         Assert.Equal(5, XInputDecoder.Decode(0, 0, 0, 230, 0, 0, 0, 0, 0).PickupPosition);
         Assert.Equal(0, XInputDecoder.Decode(0, 0, 0, 0, 0, 0, 0, 0, 0).PickupPosition);
+    }
+
+    [Fact]
+    public void Disabled_xbox_accessory_service_is_reported_without_automatic_changes()
+    {
+        ControllerProbeSnapshot Snapshot(ServiceSnapshot accessory) => new()
+        {
+            Adapter = new AdapterStatus(DeviceStates.AdapterOk, "Xbox Wireless Adapter for Windows", "USB\\VID_045E&PID_02FE\\1", "OK", "ok"),
+            AdapterDriver = new AdapterDriverSnapshot("Microsoft", "1.0", 0, null, null),
+            AdapterService = new ServiceSnapshot("mt7612US", "Xbox Wireless Adapter driver service", "Running", true),
+            GameInputService = new ServiceSnapshot("xboxgip", "Xbox Game Input Protocol Driver", "Running", true),
+            AccessoryService = accessory,
+            PairedControllers = new[] { new PairedControllerSnapshot("Xbox compatible game controller", "HID\\1", "OK", true) },
+            Install = Install("1.1.0.6169"),
+            IsSimulated = false,
+        };
+
+        var disabled = ControllerCenterRules.Evaluate(
+            Snapshot(new ServiceSnapshot("XboxGipSvc", "Xbox Accessory Management Service", "Stopped", true) { StartMode = "Disabled" }),
+            ControllerKind.Rb4Jaguar);
+        Assert.Contains(disabled.Health, c => c.Name == "Xbox Accessory Management Service (XboxGipSvc)"
+            && c.Status == "WARN"
+            && c.Detail.Contains("Disabled")
+            && c.Detail.Contains("Manual (Trigger Start)")
+            && c.Detail.Contains("Backstage makes no changes"));
+        var open = Assert.Single(disabled.Repairs, r => r.Kind == RepairActionKind.OpenServices);
+        Assert.False(open.RequiresConfirmation);
+        Assert.Contains("does not modify", open.Note);
+
+        var normal = ControllerCenterRules.Evaluate(
+            Snapshot(new ServiceSnapshot("XboxGipSvc", "Xbox Accessory Management Service", "Stopped", true) { StartMode = "Manual" }),
+            ControllerKind.Rb4Jaguar);
+        Assert.Contains(normal.Health, c => c.Name == "Xbox Accessory Management Service (XboxGipSvc)"
+            && c.Status == "OK"
+            && c.Detail.Contains("Stopped is normal"));
+        Assert.DoesNotContain(normal.Repairs, r => r.Kind == RepairActionKind.OpenServices);
+
+        var unknown = ControllerCenterRules.Evaluate(
+            Snapshot(new ServiceSnapshot("XboxGipSvc", "Xbox Accessory Management Service", "Running", true) { StartMode = "Auto" }),
+            ControllerKind.Rb4Jaguar);
+        Assert.Contains(unknown.Health, c => c.Name == "Xbox Accessory Management Service (XboxGipSvc)" && c.Status == "OK");
     }
 
     [Fact]

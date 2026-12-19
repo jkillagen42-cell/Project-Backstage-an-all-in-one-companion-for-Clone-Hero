@@ -30,6 +30,10 @@ public static class ControllerRepairRunner
                 Process.Start(new ProcessStartInfo("joy.cpl") { UseShellExecute = true });
                 return "Opened the Windows game controller test. Physical input is still unverified.";
 
+            case RepairActionKind.OpenServices:
+                Process.Start(new ProcessStartInfo("services.msc") { UseShellExecute = true });
+                return "Opened Services. Xbox Accessory Management Service (XboxGipSvc) defaults to Manual (Trigger Start); Backstage made no changes.";
+
             case RepairActionKind.InstallViGEmBus:
                 OpenUrl(ControllerLinks.ViGEmBusInstaller);
                 return "Opened the official ViGEmBus v1.22.0 installer download. Run it to install (UAC will appear).";

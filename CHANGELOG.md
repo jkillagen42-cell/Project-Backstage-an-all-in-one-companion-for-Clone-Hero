@@ -13,6 +13,8 @@ Versioning follows [Semantic Versioning](https://semver.org/); the experimental 
 - Extended `VirtualHardwareLab` with the Jaguar pickup switch (`SetPickupSwitch`) and a duplicate-input fault (`SetDuplicateInputFault`); added simulated MIDI Learn, five-fret/six-fret templates, JSON import/export and saving to `%LOCALAPPDATA%\Backstage\controllers\midi-profile.json`. Added `Backstage.Cli controller-center [--model X] [--json]`.
 - Added `ControllerCenterTests` (core rules, wizard, firmware, mapping, repair confirmations, duplicate detection, latency, profiles/reconnect, XInput decoding) and read-only platform probe smoke tests.
 - Verification: these changes were not built or test-run in this workspace; CI has not run on them yet. Physical Jaguar, Xbox Wireless Adapter, RB4InstrumentMapper and Nektar Impact LX25+ behavior and the live XInput path remain unverified.
+- Xbox Accessory Management Service (`XboxGipSvc`) read-only check: `WindowsControllerProbe` reads the service state and StartMode through WMI `Win32_Service`; the Controller Center reports a disabled service as a warning with guidance to restore Manual (Trigger Start) or reset the Xbox Accessories app, opens Services on request, and never modifies Windows. Tested with a synthetic snapshot in `ControllerCenterTests`.
+- CI run on `7da646b` failed: Platform build error (`AdapterWhereClause` not qualified) and one reversed assertion in `ControllerCenterTests`; fixed in the following commit. [CONFIRMED; GitHub Actions]
 
 ### Added (Ghost Performer architecture and core, 2026-12-19)
 - Selected independent apps with a documented loopback-only local API (`GHOST_PERFORMER.md`), so Backstage stays GPL-3.0-or-later and no Pocket Remix `UNLICENSED` source is copied.
