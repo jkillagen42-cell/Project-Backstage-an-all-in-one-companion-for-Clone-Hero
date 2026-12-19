@@ -112,7 +112,7 @@ public class GhostApiHostTests
             Assert.Equal("ghost-api", accepted.Event.Source);
 
             var wrongDevice = await client.SendMidiIntentAsync(
-                new GhostMidiIntent("unknown-device", PerformanceAction.Green, true, 1, ControlDomain.LivePerformance));
+                new GhostMidiIntent("unknown-device", PerformanceAction.Fret1, true, 1, ControlDomain.LivePerformance));
             Assert.False(wrongDevice.Accepted);
             Assert.Contains("not connected", wrongDevice.Reason);
         }
