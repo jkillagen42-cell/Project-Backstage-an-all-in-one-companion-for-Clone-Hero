@@ -6,6 +6,11 @@ Versioning follows [Semantic Versioning](https://semver.org/); the experimental 
 
 ## [Unreleased]
 
+### Added (Ghost Performer architecture and core, 2026-12-19)
+- Selected independent apps with a documented loopback-only local API (`GHOST_PERFORMER.md`), so Backstage stays GPL-3.0-or-later and no Pocket Remix `UNLICENSED` source is copied.
+- Added `Backstage.Core.GhostPerformer`: `GhostPerformanceClock` (anchors, confidence, drift, user offset and labelled fallbacks), `MidiPerformanceEngine` (multiple devices, JSON profiles, banks, macros, modifiers, MIDI Learn, reconnect and isolated control domains), `AudioSyncProbe` (synthetic correlation and onset detection), `AudioRoutePlanner`, `SongAudioPolicy` and the timer-based `GhostMidiClock`.
+- Added synthetic xUnit tests in `GhostPerformerTests.cs`. They have not yet been verified by CI; physical hardware, Clone Hero gameplay, the local API host and Windows/Linux audio capture adapters remain unverified.
+
 ### Fixed (baseline repair, 2026-12-19)
 - `SafeDownloader` removes only the destination folder it created, so a failed or cancelled download no longer deletes an existing empty folder. Restored the stricter cleanup assertions in `DownloadAndSngTests`.
 
@@ -15,8 +20,7 @@ Versioning follows [Semantic Versioning](https://semver.org/); the experimental 
 ### Phase 1 implementation draft [EXPERIMENTAL; not built or test-run]
 - Added the WPF first-song flow for Chorus Encore search, safe `.sng` download/validation/install, library scan, cancellation and settings-path overrides.
 - Added settings backup/restore logic with a running-game guard, checksum/size checks, an automatic safety backup and UI confirmation; restore targets only `settings.ini`.
-- Added core and Windows-platform regression tests and a Windows/Linux CI workflow. The workflow has not run; there is no verified build or test result yet.
-- Jaguar, adapter, Nektar MIDI, Clone Hero input mapping and all physical-device checks remain unverified. No release was built or published.
+- Added core and Windows-platform regression tests and a Windows/Linux CI workflow. The workflow ran on commit `92649a6`: the Windows build, core tests and platform tests passed, and the Ubuntu core tests passed [CONFIRMED; GitHub Actions]. Jaguar, adapter, Nektar MIDI, Clone Hero input mapping and all physical-device checks remain unverified. No release was built or published.
 
 ### Hardware and end-to-end verification boundary
 - Physical Jaguar/adapter pairing, MIDI behavior, and Clone Hero chart scanning remain unverified. No game or chart assets are included in this repository.

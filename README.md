@@ -8,7 +8,7 @@ An all-in-one companion for Clone Hero. Backstage aims to make five things easy:
 4. Install and organise them.
 5. Launch Clone Hero and play.
 
-**Status: Phase 1 implementation is in progress.** Draft .NET code and tests exist, but the solution has not yet been built or test-run in this workspace [EXPERIMENTAL]. Physical Jaguar, adapter and MIDI hardware verification is still pending.
+**Status: Phase 1 implementation is in progress.** The .NET solution builds and its core and Windows-platform tests pass in CI on Windows, and the core tests pass on Ubuntu, for commit `92649a6` [CONFIRMED; GitHub Actions run]. Draft application code and tests remain experimental until the first-song flow is verified end to end. Physical Jaguar, adapter and MIDI hardware verification is still pending.
 
 ---
 
@@ -33,6 +33,7 @@ These steps are based on official sources. Physical pairing and gameplay have no
 | [BRAINSTORMING.md](BRAINSTORMING.md) | Existing software review, feature ideas, differentiators, UX concept. |
 | [FEASIBILITY.md](FEASIBILITY.md) | What is easy, hard, risky or unknown. Open questions. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Proposed architecture, data flows, storage, update design. |
+| [GHOST_PERFORMER.md](GHOST_PERFORMER.md) | Selected Ghost Performer architecture: local API, playback sync, MIDI routing, audio routing and virtual tests. |
 | [ROADMAP.md](ROADMAP.md) | Prioritised feature list and phased plan with exit criteria. |
 | [SECURITY.md](SECURITY.md) | Security rules, download checks, privacy, licensing table. |
 | [CHANGELOG.md](CHANGELOG.md) | Changes to this repository. |

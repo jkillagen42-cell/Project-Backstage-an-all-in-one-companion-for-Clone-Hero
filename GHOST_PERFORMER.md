@@ -1,0 +1,162 @@
+# GHOST_PERFORMER.md — Ghost Performer Architecture
+
+Status: the architecture is selected **[PROPOSED]**; the first core module and synthetic tests are **[EXPERIMENTAL]** and need CI evidence. Physical hardware, Clone Hero gameplay and target-PC audio latency remain **UNVERIFIED**.
+
+Tags: **[CONFIRMED]** · **[REPORTED]** · **[ASSUMPTION]** · **[EXPERIMENTAL]** · **[PROPOSED]**.
+
+---
+
+## 1. Evidence used for the choice
+
+| Fact | Status | Source |
+| --- | --- | --- |
+| Clone Hero's documented `currentsong.txt` export contains metadata placeholders such as `%s`, `%a`, `%b`, `%y`, `%g`, `%p`, `%c` and `%n`; it does not publish playback position. | [CONFIRMED] | Clone Hero Wiki, General Guides. |
+| Microsoft WASAPI loopback captures the mix played to a render endpoint in shared mode. It is not a per-process capture. | [CONFIRMED] | Microsoft Learn, loopback recording. |
+| `capture-system-or-process-audio` provides Windows process/application capture on build 20348+, PipeWire/PulseAudio capture on Linux, and Python wheels. Its Node/Electron SDK is planned, not shipped. | [REPORTED] | Project README. |
+| Backstage is GPL-3.0-or-later, .NET 8 and WPF/Windows-first. | [CONFIRMED] | `LICENSE`, `AGENTS.md`, project files. |
+| Pocket Remix Studio is marked `UNLICENSED`. | [CONFIRMED] | `../Pocket Remix Studio/Pocket Remix Studio/package.json`. |
+| Pocket Remix listens to one selected MIDI input and its MIDI clock is output-only and timer-based. | [CONFIRMED] | Pocket Remix `js/midi-engine.js`, `server/live_input.py`. |
+| Pocket Remix's server routes live input into its mixer; it already captures Windows loopback or Linux monitor sources. | [CONFIRMED] | Pocket Remix `server/live_input.py`, `docs/LIVE_INPUT_RESEARCH.md`. |
+| Clone Hero has no documented public real-time playback API. | [CONFIRMED] | Clone Hero Wiki; no real-time endpoint found in the audit. |
+| The physical Nektar LX25+, target-PC audio/GPU performance and native iPhone shell behavior are unverified. | [ASSUMPTION] | No physical test result exists yet. |
+
+Rules kept from `AGENTS.md`: no game memory reads, injection, OCR, executable patching, game-file changes, copyrighted audio redistribution, telemetry, paid services or unverified hardware claims.
+
+---
+
+## 2. Options compared
+
+| Option | License boundary | Non-invasive | Cross-platform | Failure isolation | Cost | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| A. Shared local performance service as the only engine | A shared binary used by an UNLICENSED app needs a clear boundary; linking is risky. | Good. | Needs a new cross-platform host. | One service failure stops everything. | Highest. | Keep as a later option if a Linux host is needed. |
+| **B. Independent apps with a documented local API** | **Clean: each app keeps its own source and license. The protocol is a separate document.** | **Good: no game file changes.** | **Backstage stays Windows; Pocket Remix keeps Windows/Linux/iOS paths.** | **Good: either app can restart alone.** | **Medium: protocol versioning and independent clients.** | **Selected.** |
+| C. Dedicated Ghost Performer companion component | Clean if it is a separate repository. | Good. | Good. | Good. | Extra install/process and a second update path. | Later step if the local API host must run without Backstage. |
+| D. Direct integration into Clone Hero or Pocket Remix | Direct Clone Hero changes conflict with its closed-source EULA; copying Pocket Remix source into GPL code conflicts with `UNLICENSED`. | Poor for Clone Hero. | Poor. | Poor. | High. | Rejected for the first version. |
+
+**Selected architecture [PROPOSED]:** independent applications communicating through a documented loopback-only local API. The reusable Ghost Performer engine lives in `src/Backstage.Core/GhostPerformer/` under GPL-3.0-or-later and is used by Backstage and the CLI. Pocket Remix keeps its own implementation of the protocol; no Pocket Remix source is copied into Backstage and no Backstage source is copied into Pocket Remix.
+
+The local API carries session state, timing estimates, MIDI map metadata and control intents. It does not carry raw audio or raw MIDI streams, so a local socket delay cannot add audio latency. MIDI timing stays in the process that owns the MIDI device. [PROPOSED]
+
+Planned endpoints (not implemented yet; no network call is made today) [PROPOSED]:
+- `GET /ghost/v1/state` — clock estimate, source, confidence, fallback, active song metadata and audio-route owner.
+- `GET /ghost/v1/events` — server-sent JSON events for clock, route and mapping changes.
+- `POST /ghost/v1/clock/anchor` — an app sends a verified anchor with source and confidence.
+- `POST /ghost/v1/route/claim` — an app claims playback or capture on an output.
+- `POST /ghost/v1/midi/intent` — a remote control asks for a performance action; the host decides whether to route it.
+
+Bind to `127.0.0.1` only. Use a random per-run token file readable only by the user. No cloud endpoint, account or telemetry. [PROPOSED]
+
+---
+
+## 3. Playback synchronization
+
+Clone Hero's `currentsong.txt` is metadata only [CONFIRMED]. Backstage therefore never treats it as a playback clock.
+
+Order of preference [PROPOSED]:
+
+1. **Audio correlation** [EXPERIMENTAL]: compare captured output audio with a reference window and find the lag. The core probe is `AudioSyncProbe.FindLag`. Its result is an anchor with `SyncSource.AudioCorrelation`.
+2. **Audio fingerprint** [PROPOSED]: a future probe over a small local fingerprint index. Not implemented yet; it is not claimed as available.
+3. **Onset detection** [EXPERIMENTAL]: `AudioSyncProbe.DetectOnsets` finds energy rises in synthetic or captured audio and anchors `SyncSource.AudioOnset`.
+4. **Chart timing** [PROPOSED]: when no audio capture is available, chart time can anchor a short estimate. It is labelled `SyncSource.ChartTiming` and decays quickly.
+5. **Manual tap correction** [EXPERIMENTAL]: the user corrects the position. It anchors `SyncSource.ManualTap` and is always visible as a manual clock.
+6. **Metadata-only fallback** [EXPERIMENTAL]: shows the known song metadata and says playback position is unknown. It never pretends to know the current time.
+
+`GhostPerformanceClock` (in `GhostPerformanceClock.cs`) applies these rules:
+- The default extrapolation limit is 4000 ms. A longer gap marks the estimate stale (`SyncFallback.StaleAnchor`) and lowers confidence.
+- Confidence decays with a 2.5 s half-life (1 s for a manual tap).
+- Quality is `High` at confidence 0.75 or more, `Medium` at 0.4 or more, otherwise `Low`. No anchor returns `Unavailable`.
+- A user offset is clamped to ±5000 ms and is shown separately.
+- Every estimate carries its source, confidence, drift, offset, fallback and a plain-English note.
+
+Capture sources are read-only:
+- Windows: a WASAPI loopback render capture, with a system-mix limit explained in the UI [CONFIRMED that it is a mix, not per-process].
+- Linux: a PulseAudio/PipeWire monitor source [REPORTED].
+- Virtual testing: generated synthetic audio and a deterministic capture copy [EXPERIMENTAL].
+- No memory reads, injection, OCR, or executable patching.
+
+If precise sync cannot be reached, Backstage keeps working in manual-tap or metadata-only mode and labels it clearly. [PROPOSED]
+
+---
+
+## 4. MIDI architecture
+
+`MidiPerformanceEngine` (in `GhostMidi.cs`) upgrades the single-input design [EXPERIMENTAL]:
+- Any number of connected inputs via `MidiDeviceRegistry`; each device resolves its own profile and state.
+- Virtual devices are first-class (`isVirtual`) for automated tests.
+- Profiles are editable JSON (`MidiProfileCodec`), can be imported/exported, and are validated before use.
+- Each mapping has a source key (`note:channel:note`, `cc:channel:controller`, `pitchbend:channel` or `program:channel`), action, domain, bank, min/max, dead zone, velocity threshold, sensitivity, invert and optional modifier source.
+- Banks switch with a MIDI program change (`Data1` is the zero-based bank index, clamped to the profile's bank count).
+- Macros emit a group of actions from one source and release them together.
+- Modifiers are momentary sources: a mapping only fires while its modifier note is held. Releases always fire, so a modifier release cannot leave a stuck action.
+- MIDI Learn arms one action and accepts the next note or CC from any device or a chosen device.
+- Repeated note-on is ignored, note-off is emitted once, and disconnect releases every held action before forgetting the device.
+- A remembered profile is restored when the same device id reconnects.
+- `ControlDomain.LivePerformance` and `ControlDomain.CloneHero` are separate values. Callers can send normal Clone Hero controls to a different sink from live performance controls.
+
+MIDI clock (`GhostMidiClock`) is 24 pulses per quarter note, output-only and timer-based. It is not sample-accurate [PROPOSED].
+
+Physical Nektar Impact LX25+ behavior, actual Windows MIDI driver timing and simultaneous hardware devices remain unverified.
+
+---
+
+## 5. Audio routing and processing
+
+`AudioRoutePlanner` (in `GhostAudioSync.cs`) is a policy planner, not an audio driver [EXPERIMENTAL]:
+- One playing owner per output. Priority is Clone Hero, then Ghost Performer, then Pocket Remix, then other.
+- Other playing apps on that output are listed as muted, so duplicate playback is prevented.
+- A loopback capture of an output where another owner is playing is flagged as a feedback-loop risk.
+- Summed peaks above 0.98 are flagged as a clipping risk.
+- The note says the preview does not claim device-level mixing.
+
+Pocket Remix's existing live-input mixer is not changed by this module. When both apps run, the local API reports the route plan; Pocket Remix must not play the same song audio through the same output while Clone Hero owns that output [PROPOSED].
+
+Song audio preference (`SongAudioPolicy`) [PROPOSED]:
+1. Original stems if present.
+2. Preloaded song data if present.
+3. Optional Demucs fallback if installed; it is clearly labelled and never blocks gameplay.
+4. Loopback capture as the last fallback.
+
+No audio is redistributed, and no copyrighted audio is included in this repository.
+
+---
+
+## 6. Virtual qualification laboratory
+
+Implemented synthetic tests are in `tests/Backstage.Core.Tests/GhostPerformerTests.cs` [EXPERIMENTAL; CI result pending]:
+- Clock fresh/stale/fallback, metadata-only, manual tap, offset clamping, reset and invalid anchors.
+- Two MIDI inputs at once, repeated note-on, note-off release, velocity threshold, dead zone, sensitivity, invert.
+- Bank switching, macros, modifiers, disconnect cleanup, reconnect profile restoration, MIDI Learn, isolated domains.
+- JSON profile round trip, import validation and invalid JSON.
+- Correlation with a known 5 ms delay, onset detection on generated bursts, duplicate-playback muting, loopback feedback, clipping risk and stem preference.
+
+Still needed before large implementation [PROPOSED]:
+- Local API host and client contract tests.
+- Windows WASAPI loopback adapter and Linux Pulse/PipeWire monitor adapter, each labelled simulated until run on a real PC.
+- Synthetic full-song timing runs with jitter, dropped blocks, silence and repeated sections.
+- Virtual MIDI device end-to-end runs through the CLI.
+- Pocket Remix client compatibility run on Windows and Linux.
+- Backstage UI screen and keyboard navigation checks.
+- Physical Nektar LX25+, Jaguar/adapter, Clone Hero gameplay and target-PC latency checks. None of these are verified yet.
+
+---
+
+## 7. Phases
+
+| Phase | Work | Exit evidence |
+| --- | --- | --- |
+| G0 (this change) | Fix the existing baseline, add the cross-platform Ghost Performer core types and synthetic tests, and record this design. | CI passes for the core tests; no hardware claim. |
+| G1 | Local API host in the CLI and Backstage, token file, versioned JSON contract, state/event endpoints. | Contract tests between host and a simulated client. |
+| G2 | Backstage Ghost Performer screen: sync source/quality/fallback, manual correction, offset, MIDI Learn, profile import/export, route plan. | Core + Windows tests; UI checks at 1080p/1440p. |
+| G3 | Windows WASAPI loopback adapter and Linux monitor adapter behind a capture interface. | Synthetic and live capture runs labelled by platform. |
+| G4 | Pocket Remix client for the documented API, with duplicate-playback guard. | Pocket Remix test run and manual check; its own license and code stay separate. |
+| G5 | Virtual MIDI lab and end-to-end synthetic gameplay qualification. | Recorded test results and a qualification report. |
+| G6 | Optional iPhone remote control over the same local API; physical hardware qualification. | Physical test notes, kept separate from simulated results. |
+
+---
+
+## 8. License and privacy notes
+
+- Backstage stays GPL-3.0-or-later. No new dependencies were added for the core module.
+- Pocket Remix Studio is `UNLICENSED`; only the documented protocol is shared, not source.
+- The local API is loopback only; no external network call, account, telemetry or paid service is added.
+- Clone Hero is observed only through its documented metadata export and read-only system audio capture. Its program files are never modified.

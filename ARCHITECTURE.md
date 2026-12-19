@@ -237,6 +237,15 @@ Repair helpers [PROPOSED]: preview first, backup affected files to `%LOCALAPPDAT
 - Release notes shown from the GitHub release body [PROPOSED].
 - Never updates Clone Hero by overwriting files; Clone Hero updates are a separate guided flow (§4.1).
 
+### 4.11 Ghost Performer integration (selected)
+
+See `GHOST_PERFORMER.md`. The selected option is independent applications that talk through a documented loopback-only local API. The reusable engine lives in `src/Backstage.Core/GhostPerformer/` and is GPL-3.0-or-later. No Pocket Remix source is copied into Backstage; Pocket Remix keeps its own protocol client under its own licence. The API carries session state, timing estimates, map metadata and control intents, never raw audio or raw MIDI streams. [PROPOSED; core types and synthetic tests are EXPERIMENTAL]
+
+- Playback position comes from audio correlation or onset anchors, then chart timing, manual tap and a clearly labelled metadata-only fallback. Clone Hero's `currentsong.txt` remains metadata only [CONFIRMED]. No game memory reads, injection, OCR or executable patching.
+- MIDI supports several connected inputs, editable JSON profiles with import/export, banks selected by program change, macros, momentary modifiers, MIDI Learn, virtual devices and reconnect profile restoration. Live performance controls and Clone Hero controls stay in separate domains. [EXPERIMENTAL]
+- Audio routing allows one playback owner per output and flags duplicate playback, loopback feedback and summed-peak clipping. Original stems and preloaded song data come first; Demucs stays optional. [EXPERIMENTAL]
+- The local API host and the Windows/Linux capture adapters are not built yet. Physical hardware, Clone Hero gameplay and target-PC audio latency remain unverified.
+
 ---
 
 ## 5. Storage layout
@@ -323,8 +332,9 @@ UpdateService.CheckAsync() every 24h or on demand
 | `https://clonehero.net/...` | Links to EULA, releases, launcher | None | Open in browser. |
 | Windows PnP / SetupAPI | Adapter and device status | None for reads | No admin for status reads [ASSUMPTION Q]. |
 | XInput | Read virtual controller for diagnostics | None | Works only with a mapped virtual pad [EXPERIMENTAL]. |
+| `127.0.0.1` loopback local API | Ghost Performer state and control intents between Backstage, the CLI and other local apps | Per-run token file (proposed) | Loopback only; not an external network call; host not built yet [PROPOSED]. |
 
-No other network calls. No analytics, crash upload, ads or account services [PROPOSED].
+No other external network calls. No analytics, crash upload, ads or account services [PROPOSED].
 
 ---
 
