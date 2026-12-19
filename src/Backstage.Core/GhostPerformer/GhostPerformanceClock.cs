@@ -145,12 +145,12 @@ public sealed class GhostPerformanceClock
 
         if (_source == SyncSource.MetadataOnly)
         {
-            var confidence = Math.Min(_anchorConfidence, 0.2);
+            var metadataConfidence = Math.Min(_anchorConfidence, 0.2);
             return new SyncEstimate(
                 Math.Max(0, _anchorPositionMs + _userOffsetMs),
                 SyncQuality.Low,
                 SyncSource.MetadataOnly,
-                confidence,
+                metadataConfidence,
                 _userOffsetMs,
                 0,
                 true,
