@@ -89,7 +89,6 @@ public sealed class ChartResult
     public string? AlbumArtUrl => string.IsNullOrWhiteSpace(AlbumArtMd5) ? null : $"https://files.enchor.us/{AlbumArtMd5}.jpg";
 
     /// <summary>Chart file URL for a given md5, or null if unknown.</summary>
-    [JsonIgnore]
     public string? GetSngUrl(bool noVideo = false)
     {
         if (string.IsNullOrWhiteSpace(Md5)) return null;
