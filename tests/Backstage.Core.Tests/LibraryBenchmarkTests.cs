@@ -102,9 +102,9 @@ public class LibraryBenchmarkTests
         Assert.Equal(30, LibrarySearch.Search(songs, null).Count);
         Assert.Equal(30, LibrarySearch.Search(songs, "   ").Count);
 
-        var byArtist = LibrarySearch.Search(songs, "synthetic artist 07");
-        Assert.NotEmpty(byArtist);
-        Assert.All(byArtist, s => Assert.Contains("Synthetic Artist 07", s.Artist));
+        var byTitle = LibrarySearch.Search(songs, "synthetic song 000007");
+        var match = Assert.Single(byTitle);
+        Assert.Equal("Synthetic Artist 07", match.Artist);
 
         var single = LibrarySearch.Search(songs, "charter 03 song 000003");
         Assert.Single(single);
