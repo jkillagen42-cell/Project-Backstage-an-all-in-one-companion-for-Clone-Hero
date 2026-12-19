@@ -132,7 +132,7 @@ Implemented synthetic tests are in `tests/Backstage.Core.Tests/GhostPerformerTes
 - Correlation with a known 5 ms delay, onset detection on generated bursts, duplicate-playback muting, loopback feedback, clipping risk and stem preference.
 - Protocol session snapshot with a labelled metadata-only clock, duplicate-playback route plan, device/profile state and camel-case JSON contract; synthetic audio-correlation anchor through the session.
 - `Backstage.Cli ghost-lab [--json]` runs the simulated lab and prints synthetic correlation, onset, virtual MIDI, route and clock results; it says clearly that no physical hardware was used. [EXPERIMENTAL]
-- Simulated MIDI discovery and reconnect, bounded live event diagnostics, a software latency estimate and assumed five-fret/six-fret Clone Hero templates are tested in `GhostMidiLabTests.cs`; physical Nektar LX25+, MIDI driver and Clone Hero latency remain unverified. [EXPERIMENTAL; CI result pending]
+- Simulated MIDI discovery and reconnect, bounded live event diagnostics, a software latency estimate and assumed five-fret/six-fret Clone Hero templates are tested in `GhostMidiLabTests.cs`; physical Nektar LX25+, MIDI driver and Clone Hero latency remain unverified. [EXPERIMENTAL; CI passed at `2deb995`]
 
 Still needed before large implementation [PROPOSED]:
 - Local API host and client contract tests.
