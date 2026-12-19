@@ -28,10 +28,13 @@ public sealed partial class MainViewModel : ObservableObject
     public MainViewModel()
     {
         _config = _settings.Load();
-        Sections = new[] { "Home", "Discover", "My Library", "Guitar Setup", "Settings", "Update Centre" };
+        Sections = new[] { "Home", "Discover", "My Library", "Controller Setup", "Settings", "Update Centre" };
         SelectedSection = "Home";
-        SelectedGuitarModel = _config.GuitarModel.Length > 0 ? _config.GuitarModel : "Jaguar";
-        GuitarModels = new[] { "Jaguar", "Stratocaster" };
+        ControllerModels = new[]
+        {
+            "Jaguar", "Stratocaster", "Riffmaster", "MIDI keyboard (Nektar Impact LX25+)", "Drum kit", "Other controller",
+        };
+        SelectedControllerModel = ControllerModels.Contains(_config.GuitarModel) ? _config.GuitarModel : "Jaguar";
         UpdateChannel = _config.UpdateChannel;
         Channels = new[] { "stable", "beta" };
         Instruments = new[] { "Any", "guitar", "bass", "drums", "keys", "guitarghl" };
@@ -52,8 +55,8 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string cloneHeroDetail = "";
     [ObservableProperty] private string adapterTitle = "Checking adapter...";
     [ObservableProperty] private string adapterDetail = "";
-    [ObservableProperty] private string guitarTitle = "Guitar: not verified";
-    [ObservableProperty] private string guitarDetail = "Adapter and guitar checks need the hardware. Nothing here is claimed until it is tested.";
+    [ObservableProperty] private string controllerTitle = "Controller: not verified";
+    [ObservableProperty] private string controllerDetail = "Adapter and controller checks need the hardware. Nothing here is claimed until it is tested.";
     [ObservableProperty] private string launchStatus = "";
     public ObservableCollection<CheckRow> Checks { get; } = new();
 
@@ -82,11 +85,12 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string libraryProgress = "";
     [ObservableProperty] private string libraryProblems = "";
 
-    // Guitar setup
-    [ObservableProperty] private string[] guitarModels;
-    [ObservableProperty] private string selectedGuitarModel;
-    [ObservableProperty] private string guitarGuide = "";
-    [ObservableProperty] private string guitarProbeStatus = "";
+    // Controller setup
+    [ObservableProperty] private string[] controllerModels;
+    [ObservableProperty] private string selectedControllerModel;
+    [ObservableProperty] private string controllerGuide = "";
+    [ObservableProperty] private string controllerProbeStatus = "";
+    [ObservableProperty] private string controllerSimulatedState = "";
 
     // Settings
     [ObservableProperty] private string? settingsExePath;
@@ -109,14 +113,14 @@ public sealed partial class MainViewModel : ObservableObject
     partial void OnSelectedSectionChanged(string value)
     {
         if (value == "My Library") _ = RefreshLibraryAsync();
-        if (value == "Guitar Setup" || value == "Controller Setup") UpdateGuitarGuide();
+        if (value == "Controller Setup") UpdateControllerGuide();
         if (value == "Settings") RefreshSettingsBackups();
         if (value == "Update Centre" && UpdateStatus.Length == 0) UpdateStatus = "Press Check for updates to ask GitHub Releases for the newest version.";
     }
 
-    partial void OnSelectedGuitarModelChanged(string value)
+    partial void OnSelectedControllerModelChanged(string value)
     {
-        UpdateGuitarGuide();
+        UpdateControllerGuide();
         if (_config.GuitarModel != value) { _config.GuitarModel = value; SaveConfig(); }
     }
 
@@ -179,10 +183,17 @@ public sealed partial class MainViewModel : ObservableObject
 
         AdapterTitle = "Xbox Wireless Adapter: " + _adapter.State;
         AdapterDetail = _adapter.Message + " Guitar pairing and Clone Hero input remain unverified.";
-        GuitarTitle = "Rock Band 4 " + SelectedGuitarModel + ": paired state not verified";
-        GuitarDetail = SelectedGuitarModel == "Jaguar"
-            ? "Jaguar: a firmware update may be needed before it can pair with the Xbox Wireless Adapter."
-            : "Stratocaster: no firmware update needed.";
+        ControllerTitle = SelectedControllerModel + ": physical state not verified";
+        ControllerDetail = SelectedControllerModel switch
+        {
+            "Jaguar" => "Rock Band 4 Jaguar: a firmware update may be needed before pairing with the Xbox Wireless Adapter. Physical pairing and Clone Hero mapping are not verified.",
+            "Stratocaster" => "Rock Band 4 Stratocaster: no firmware update is needed. Physical pairing and Clone Hero mapping are not verified.",
+            "Riffmaster" => "PDP Riffmaster: connect by USB cable or dongle (assumed). Physical connection and Clone Hero mapping are not verified.",
+            "MIDI keyboard (Nektar Impact LX25+)" => "MIDI keyboard: Clone Hero's native MIDI support applies to drum kits; a general MIDI keyboard may need keyboard-input translation. Nektar LX25+ behavior is not verified.",
+            "Drum kit" => "Drum kit: Clone Hero supports MIDI drum kits natively. Mapping and latency are not verified by Backstage.",
+            _ => "Other controller: Windows must list it as a game controller. Clone Hero mapping is not verified.",
+        };
+        if (SelectedSection == "Controller Setup") UpdateControllerGuide();
 
         Checks.Clear();
         foreach (var c in DiagnosticsRules.Evaluate(_install, _adapter, 0))
@@ -452,37 +463,86 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    // ---------- Guitar Setup ----------
+    // ---------- Controller Setup ----------
 
-    private void UpdateGuitarGuide()
+    private void UpdateControllerGuide()
     {
-        bool jag = SelectedGuitarModel == "Jaguar";
-        GuitarGuide = jag
-            ? """
-              Rock Band 4 Jaguar with the Xbox Wireless Adapter for Windows
-              Firmware: a Jaguar needs a firmware update before it can pair with the Xbox One wireless receiver (Harmonix support). Do this first if you have not.
-              Sync steps:
-              1. Plug the adapter into a USB port on the PC. Wait a few seconds.
-              2. Press the sync button on the adapter; its light starts to flash.
-              3. Turn the guitar on.
-              4. Hold the sync button on the guitar (near the D-pad on the Jaguar) until the Xbox button light flashes quickly.
-              5. Wait for both lights to stay solid.
-              If it does not sync: Windows Settings > Bluetooth & other devices > Add Bluetooth or other device > Everything else > hold guitar sync > choose "Xbox compatible game controller". Restart the PC and try again if it still fails.
-              Adapter status only: Backstage shows whether Windows sees the adapter. Whether the guitar paired and how it maps in Clone Hero is NOT verified by Backstage.
-              """
-            : """
-              Rock Band 4 Stratocaster with the Xbox Wireless Adapter for Windows
-              Firmware: no firmware update needed for the Stratocaster.
-              Sync steps:
-              1. Plug the adapter into a USB port on the PC. Wait a few seconds.
-              2. Press the sync button on the adapter; its light starts to flash.
-              3. Turn the guitar on.
-              4. Hold the sync button on the guitar (near the power light on the Stratocaster) until the Xbox button light flashes quickly.
-              5. Wait for both lights to stay solid.
-              If it does not sync: Windows Settings > Bluetooth & other devices > Add Bluetooth or other device > Everything else > hold guitar sync > choose "Xbox compatible game controller".
-              Adapter status only: Backstage shows whether Windows sees the adapter. Whether the guitar paired and how it maps in Clone Hero is NOT verified by Backstage.
-              """;
-        GuitarProbeStatus = $"{AdapterTitle}\n{AdapterDetail}";
+        ControllerGuide = SelectedControllerModel switch
+        {
+            "Jaguar" => """
+                Rock Band 4 Jaguar with the Xbox Wireless Adapter for Windows
+                Adapter status: Backstage only reports whether Windows sees the adapter. Pairing and Clone Hero input are NOT verified.
+                Firmware: a Jaguar needs a firmware update before it can pair with the Xbox One wireless receiver (Harmonix support). Do this first if you have not.
+                Sync steps:
+                1. Plug the adapter into a USB port on the PC. Wait a few seconds.
+                2. Press the sync button on the adapter; its light starts to flash.
+                3. Turn the guitar on.
+                4. Hold the sync button on the guitar (near the D-pad on the Jaguar) until the Xbox button light flashes quickly.
+                5. Wait for both lights to stay solid.
+                If it does not sync: Windows Settings > Bluetooth & other devices > Add Bluetooth or other device > Everything else > hold guitar sync > choose "Xbox compatible game controller". Restart the PC and try again if it still fails.
+                Native mapping: Clone Hero v1.1+ supports Xbox One guitars natively. Verify every fret, strum, whammy, tilt and Star Power in Clone Hero's input viewer; Backstage has not verified them.
+                """,
+            "Stratocaster" => """
+                Rock Band 4 Stratocaster with the Xbox Wireless Adapter for Windows
+                Adapter status: Backstage only reports whether Windows sees the adapter. Pairing and Clone Hero input are NOT verified.
+                Firmware: no firmware update needed for the Stratocaster.
+                Sync steps:
+                1. Plug the adapter into a USB port on the PC. Wait a few seconds.
+                2. Press the sync button on the adapter; its light starts to flash.
+                3. Turn the guitar on.
+                4. Hold the sync button on the guitar (near the power light on the Stratocaster) until the Xbox button light flashes quickly.
+                5. Wait for both lights to stay solid.
+                If it does not sync: Windows Settings > Bluetooth & other devices > Add Bluetooth or other device > Everything else > hold guitar sync > choose "Xbox compatible game controller".
+                Native mapping: Clone Hero v1.1+ supports Xbox One guitars natively. Verify every fret, strum, whammy, tilt and Star Power in Clone Hero's input viewer; Backstage has not verified them.
+                """,
+            "Riffmaster" => """
+                PDP Riffmaster
+                Connection: connect the USB cable or dongle directly to the PC. The Xbox Wireless Adapter is not required for the wired connection.
+                Clone Hero mapping: mode and button mapping are not verified by Backstage. Check every fret, strum, whammy, tilt and Star Power in Clone Hero's input viewer.
+                Disconnect or reconnect: if Clone Hero stops seeing the controller, unplug it, wait a few seconds, reconnect it and check the input viewer again.
+                """,
+            "MIDI keyboard (Nektar Impact LX25+)" => """
+                MIDI keyboard (Nektar Impact LX25+) - EXPERIMENTAL
+                Connection: connect the keyboard by USB. Windows must list it as a MIDI input before Backstage can see it in the planned local API.
+                Clone Hero: native MIDI support applies to drum kits. A general MIDI keyboard may need keyboard-input translation; verify each note in Clone Hero's input viewer.
+                Physical Nektar LX25+ behavior, velocity response and latency are not verified by Backstage.
+                """,
+            "Drum kit" => """
+                MIDI drum kit
+                Connection: connect the drum kit's USB or MIDI interface. Windows must list the MIDI input.
+                Clone Hero: Clone Hero supports MIDI drum kits natively. Verify every pad and note in Clone Hero's input viewer.
+                Mapping, velocity and latency are not verified by Backstage.
+                """,
+            _ => """
+                Other controller
+                Connection: plug in the USB controller or dongle. Windows should list it as a game controller.
+                Clone Hero: choose the controller in Clone Hero's input settings and verify each button in its input viewer.
+                Mapping and physical behavior are not verified by Backstage.
+                """,
+        };
+        ControllerProbeStatus = $"{AdapterTitle}\n{AdapterDetail}";
+        ControllerSimulatedState = DescribeSimulatedController(SelectedControllerModel);
+    }
+
+    private string DescribeSimulatedController(string selection)
+    {
+        SimulatedControllerModel? model = selection switch
+        {
+            "Jaguar" => SimulatedControllerModel.Rb4Jaguar,
+            "Stratocaster" => SimulatedControllerModel.Rb4Stratocaster,
+            "Riffmaster" => SimulatedControllerModel.Riffmaster,
+            "Other controller" => SimulatedControllerModel.GenericUsbGuitar,
+            _ => null,
+        };
+        if (model is null)
+            return "Simulated lab: this controller type is not modelled yet. Physical connection and mapping are not checked by Backstage.";
+        var lab = new VirtualHardwareLab();
+        lab.AddController("selected", model.Value);
+        lab.SetAdapterState(_adapter.IsOk ? SimulatedLinkState.Connected : SimulatedLinkState.AdapterMissing);
+        var connected = lab.Connect("selected");
+        return connected
+            ? $"Simulated lab: {selection} connects. This is a software simulation, not a physical check."
+            : $"Simulated lab: {selection} shows '{lab.Detect().Controllers[0].Link}' because the adapter probe reports '{_adapter.State}'. This is simulated, not a physical check.";
     }
 
     [RelayCommand]
@@ -491,7 +551,8 @@ public sealed partial class MainViewModel : ObservableObject
         _adapter = WindowsDeviceProbe.CheckAdapter();
         AdapterTitle = "Xbox Wireless Adapter: " + _adapter.State;
         AdapterDetail = _adapter.Message;
-        GuitarProbeStatus = $"{AdapterTitle}\n{AdapterDetail}";
+        ControllerProbeStatus = $"{AdapterTitle}\n{AdapterDetail}";
+        ControllerSimulatedState = DescribeSimulatedController(SelectedControllerModel);
     }
 
     // ---------- Settings ----------

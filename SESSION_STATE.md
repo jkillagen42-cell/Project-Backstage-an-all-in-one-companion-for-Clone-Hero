@@ -1,6 +1,6 @@
 # Project Backstage — Continuation Checkpoint
 
-- Status: the .NET solution builds and passes its tests in CI for commit `235a29f` [CONFIRMED; GitHub Actions]. Manual UI and physical-device verification are still pending.
+- Status: the .NET solution builds and passes its tests in CI for commit `e490ec1` [CONFIRMED; GitHub Actions]. Manual UI and physical-device verification are still pending.
 - Stack: .NET 8, WPF, SQLite, Velopack and xUnit. No new dependencies were added.
 - The existing GitHub repository and its visibility remain unchanged.
 
@@ -12,15 +12,16 @@
 - A Windows build/test and Ubuntu Core-test workflow exists. For commit `235a29f`, the Windows job (build, core tests and platform tests) and the Ubuntu `core-linux` job (core tests) passed [CONFIRMED; GitHub Actions]. The exact test counts were not read from the run logs.
 - The selected Ghost Performer architecture is independent apps with a documented loopback-only local API [PROPOSED; `GHOST_PERFORMER.md`]. The experimental core module (`Backstage.Core.GhostPerformer/`, `GhostPerformerTests.cs`), the in-process `ghost/v1` snapshot contract (`GhostPerformanceSession`) and the `ghost-lab` CLI command are verified by CI at `235a29f`.
 - The simulated controller and adapter lab (`SimulatedHardware.cs`, `SimulatedHardwareTests.cs`) is verified by CI at `235a29f`. All of its states and mappings are labelled simulated.
-- The progress/cancellable library scan and synthetic-library benchmark harness (`LibraryBenchmark.cs`, `LibraryBenchmarkTests.cs`, WPF library scan in the background) and the update recovery journal (`UpdateRecovery.cs`, `UpdateRecoveryTests.cs`) are drafted and awaiting their CI result.
-- The remaining requested milestones—the loopback HTTP host, Backstage Ghost Performer UI, unified controller setup, Windows/Linux capture adapters and MIDI mapping—are not fully implemented.
+- The progress/cancellable library scan, synthetic-library benchmark harness and update recovery journal are verified by CI at `e490ec1` on Windows and Linux. The Controller Setup screen now covers Jaguar, Stratocaster, Riffmaster, MIDI keyboard (Nektar Impact LX25+), drum kit and other controllers with simulated-lab labels; that UI change awaits its CI result and manual 1080p/1440p and Windows-scaling checks.
+- The remaining requested milestones—the loopback HTTP host, Backstage Ghost Performer UI, Windows/Linux capture adapters and MIDI mapping—are not fully implemented.
 
 ## Verification boundary
 
-- The solution builds and the core and platform tests pass in CI on Windows and the core tests pass in CI on Ubuntu for `235a29f` [CONFIRMED]. The WPF screens themselves have not been checked by a person or a UI test.
+- The solution builds and the core and platform tests pass in CI on Windows and the core tests pass in CI on Ubuntu for `e490ec1` [CONFIRMED]. The WPF screens themselves have not been checked by a person or a UI test, including the unified Controller Setup screen at 1080p/1440p and Windows display scaling.
 - No real chart or song asset is included in the repository. A live authorized chart install and Clone Hero scan have not been verified.
 - The Rock Band 4 Jaguar and Xbox Wireless Adapter are the requested hardware target. Physical pairing, guitar input, and Nektar Impact LX25+ behavior remain unverified.
 - Simulation must be clearly labelled as simulated; it cannot be used to claim physical compatibility.
+- The Velopack installed-app update, abrupt process kill and real v0.1.0 to v0.1.1 release path remain unverified; the update recovery journal logic is tested with synthetic files only.
 
 ## Continuation order
 
@@ -34,4 +35,4 @@
 8. Add Windows/Linux capture adapters, virtual MIDI end-to-end runs and physical hardware qualification; label the Nektar/Jaguar/game path unverified until tested.
 9. Commit and push the verified milestones to the existing repository. Publish a release only after the final release build and checks pass.
 
-Issues #1–#9 and `ROADMAP.md` were reviewed as references for the existing foundation scope. CI results for `235a29f` are recorded above; physical checks, manual UI checks, live chart installs and releases remain unverified.
+Issues #1–#9 and `ROADMAP.md` were reviewed as references for the existing foundation scope. CI results for `e490ec1` are recorded above; physical checks, manual UI checks, live chart installs and releases remain unverified.

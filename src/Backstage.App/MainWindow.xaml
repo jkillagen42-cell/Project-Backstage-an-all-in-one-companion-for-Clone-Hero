@@ -34,9 +34,6 @@
                             <DataTrigger Binding="{Binding SelectedSection}" Value="My Library">
                                 <Setter Property="ContentTemplate" Value="{DynamicResource LibraryTemplate}" />
                             </DataTrigger>
-                            <DataTrigger Binding="{Binding SelectedSection}" Value="Guitar Setup">
-                                <Setter Property="ContentTemplate" Value="{DynamicResource ControllerTemplate}" />
-                            </DataTrigger>
                             <DataTrigger Binding="{Binding SelectedSection}" Value="Controller Setup">
                                 <Setter Property="ContentTemplate" Value="{DynamicResource ControllerTemplate}" />
                             </DataTrigger>
@@ -77,8 +74,8 @@
                         <TextBlock Text="Adapter and controller" Style="{StaticResource SectionHeader}" />
                         <TextBlock Text="{Binding AdapterTitle}" FontSize="18" FontWeight="SemiBold" />
                         <TextBlock Text="{Binding AdapterDetail}" Margin="0,6,0,10" />
-                        <TextBlock Text="{Binding GuitarTitle}" Foreground="{StaticResource Gold}" FontWeight="SemiBold" />
-                        <TextBlock Text="{Binding GuitarDetail}" Margin="0,4,0,0" />
+                        <TextBlock Text="{Binding ControllerTitle}" Foreground="{StaticResource Gold}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding ControllerDetail}" Margin="0,4,0,0" />
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource Card}">
@@ -191,18 +188,21 @@
                 <TextBlock Text="Physical device checks are separate from software simulation. No connected hardware is assumed." Style="{StaticResource Subtitle}" />
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
-                        <TextBlock Text="Rock Band 4 guitar" Style="{StaticResource SectionHeader}" />
-                        <ComboBox ItemsSource="{Binding GuitarModels}" SelectedItem="{Binding SelectedGuitarModel}" Style="{StaticResource Combo}" HorizontalAlignment="Left" AutomationProperties.Name="Guitar model" />
-                        <TextBlock Text="{Binding GuitarGuide}" Margin="0,12,0,0" />
+                        <TextBlock Text="Controller" Style="{StaticResource SectionHeader}" />
+                        <ComboBox ItemsSource="{Binding ControllerModels}" SelectedItem="{Binding SelectedControllerModel, Mode=TwoWay}" Style="{StaticResource Combo}" HorizontalAlignment="Left" AutomationProperties.Name="Controller model" />
+                        <TextBlock Text="{Binding ControllerGuide}" Margin="0,12,0,0" TextWrapping="Wrap" />
                         <Button Content="Check adapter (read-only)" Command="{Binding ProbeAdapterCommand}" Style="{StaticResource SmallButton}" HorizontalAlignment="Left" Margin="0,12,0,0" />
-                        <TextBlock Text="{Binding GuitarProbeStatus}" Margin="0,8,0,0" />
+                        <TextBlock Text="{Binding ControllerProbeStatus}" Margin="0,8,0,0" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding ControllerSimulatedState}" Foreground="{StaticResource CreamDim}" Margin="0,8,0,0" TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
-                        <TextBlock Text="MIDI controller" Style="{StaticResource SectionHeader}" />
-                        <TextBlock Text="MIDI keyboard support is experimental until a physical device and Clone Hero input path are verified." />
-                        <TextBlock Text="Native Clone Hero MIDI support applies to drum kits. General MIDI keyboard controls may require keyboard-input translation." Foreground="{StaticResource CreamDim}" Margin="0,6,0,0" />
+                        <TextBlock Text="Live state guidance" Style="{StaticResource SectionHeader}" />
+                        <TextBlock Text="Disconnected: check the cable or adapter, then reconnect and re-check in Clone Hero's input viewer." TextWrapping="Wrap" />
+                        <TextBlock Text="Reconnected: release any stuck fret or strum in Clone Hero before playing. Physical disconnect/reconnect behavior is not verified by Backstage." Foreground="{StaticResource CreamDim}" Margin="0,6,0,0" TextWrapping="Wrap" />
+                        <TextBlock Text="MIDI controllers (experimental)" Style="{StaticResource SectionHeader}" Margin="0,14,0,6" />
+                        <TextBlock Text="Clone Hero supports MIDI drum kits natively. A general MIDI keyboard may need keyboard-input translation. Backstage's MIDI Learn and saved mappings are experimental until a physical device and Clone Hero input path are verified." Foreground="{StaticResource CreamDim}" TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
             </StackPanel>
