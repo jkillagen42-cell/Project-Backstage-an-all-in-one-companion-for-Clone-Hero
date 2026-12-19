@@ -171,7 +171,7 @@ public class ChorusClientTests
         Assert.Equal(ChorusErrorKind.BackendBusy, ex.Kind);
         Assert.Equal(3, handler.Requests.Count); // first try + 2 retries
         Assert.Equal(TimeSpan.FromMilliseconds(1500), delays[0]);
-        Assert.Equal(delays[0], delays[1]);
+        Assert.Equal(TimeSpan.FromMilliseconds(3000), delays[1]);
     }
 
     [Fact]

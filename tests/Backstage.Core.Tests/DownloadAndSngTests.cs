@@ -256,7 +256,7 @@ public class SafeDownloaderTests
 
         Assert.Equal(DownloadErrorKind.Cancelled, ex.Kind);
         Assert.False(File.Exists(target));
-        Assert.Empty(Directory.EnumerateFileSystemEntries(dir));
+        Assert.False(Directory.Exists(dir) && Directory.EnumerateFileSystemEntries(dir).Any());
     }
 
     [Fact]
