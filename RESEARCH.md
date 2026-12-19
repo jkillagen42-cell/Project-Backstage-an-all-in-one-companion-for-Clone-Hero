@@ -31,6 +31,8 @@ The requested controller target is a Rock Band 4 Jaguar with the Xbox Wireless A
 
 - Windows has an inbox driver for the adapter. In Device Manager it usually appears as **"Xbox Wireless Adapter for Windows"** (under Network adapters) or as a system device [REPORTED, Microsoft Q&A; Xbox Support].
 - If the driver is missing or failed, Device Manager often shows **"XBOX ACC"** or an unknown device. The driver file involved is `xboxgip.sys` [REPORTED, Microsoft Q&A].
+- Adapter hardware IDs: original adapter (model 1713) `USB\VID_045E&PID_02E6`; slim/revision adapter (model 1790) `USB\VID_045E&PID_02FE` [REPORTED, Microsoft Q&A and USB ID databases]. Both are official adapters; Backstage's read-only probe checks both.
+- Windows services involved: the adapter driver service is `mt7612US` (`mt7612us.sys`) and the Xbox Game Input Protocol driver service is `xboxgip` (`xboxgip.sys`, display name "Xbox Game Input Protocol Driver") [REPORTED, Windows service databases]. Backstage reads their state through WMI `Win32_SystemDriver` (read-only).
 - Fix steps reported by Microsoft and community sources [REPORTED]:
   1. Check Windows Update > Advanced options > Optional updates > Driver updates.
   2. In Device Manager, uninstall the adapter entry, unplug the adapter, restart, and plug it back in.
@@ -62,8 +64,8 @@ Model-specific facts:
 
 | Tool | What it does | Licence | Status |
 | --- | --- | --- | --- |
-| [RB4InstrumentMapper](https://github.com/TheNathannator/RB4InstrumentMapper) | Reads Xbox One instrument packets and makes a virtual controller (ViGEmBus or vJoy) for games such as Clone Hero | MIT | Active. Latest release v5.3.0 (2025-07-31). Last code push 2026-07-20. |
-| [ViGEmBus](https://github.com/ViGEm/ViGEmBus) | Virtual gamepad kernel driver used by RB4InstrumentMapper | BSD-3-Clause | Archived (last push 2023-11-02); still used by the mapper. |
+| [RB4InstrumentMapper](https://github.com/TheNathannator/RB4InstrumentMapper) | Reads Xbox One instrument packets and makes a virtual controller (ViGEmBus or vJoy) for games such as Clone Hero | MIT | Active. Latest release v5.3.0 (2025-07-31), asset `RB4InstrumentMapperInstaller-x64.exe` [CONFIRMED, GitHub release API]. Last code push 2026-07-20. |
+| [ViGEmBus](https://github.com/ViGEm/ViGEmBus) | Virtual gamepad kernel driver used by RB4InstrumentMapper | BSD-3-Clause | Archived (last push 2023-11-02); still used by the mapper. Latest release v1.22.0 (2023-11-02), asset `ViGEmBus_1.22.0_x64_x86_arm64.exe` [CONFIRMED, GitHub release API]. |
 | vJoy | Alternative virtual joystick driver | See project | Requires manual device setup (16 buttons, 1 POV, X/Y/Z axes). |
 | [PlasticBand](https://github.com/TheNathannator/PlasticBand) | Documentation of instrument packet formats | See repository | Research reference. |
 | Santroller | Open-source replacement firmware for guitar controllers | Open source | Not needed for a stock RB4 guitar. Clone Hero v1.1.0.6169 adds native support for "Santroller 2" devices. |
@@ -74,10 +76,27 @@ Notes:
 - The Clone Hero wiki notes that on some Windows systems the Windows GameInput driver stops RB4InstrumentMapper from working [REPORTED, wiki page "All First-Party Guitars"]. This is another reason to prefer the native v1.1 path.
 - RB4InstrumentMapper needs an always-running helper process when it is used [CONFIRMED, wiki]. Again, the native v1.1 path avoids this.
 
+### 2.4a RB4InstrumentMapper guitar output (ViGEmBus mode) and Jaguar firmware
+
+Mapping source: `RB4InstrumentMapper.Core/Mapping/Mappers/ViGEm/GuitarViGEmMapper.cs` and `Parsing/Packets/Guitar/XboxGuitarInput.cs` on `main`, read 2026 [CONFIRMED, source code]:
+- Frets: Green → Xbox 360 A, Red → B, Yellow → Y, Blue → X, Orange → LB.
+- Solo/lower frets: the mapper ORs upper and lower frets, so either set presses the same fret; lower fret presses also set the "lower fret flag" on L3 (left stick click).
+- Strum up/down → D-pad up/down. Whammy → right stick X (rest is the negative end). Tilt → right stick Y, positive half only since v5.3.0. Menu → Start, Options → Back. D-pad → D-pad.
+- Jaguar pickup switch → left trigger, divided into five positions.
+- Clone Hero v1.1 auto-maps guitar controls in ViGEmBus guitar mode [CONFIRMED, RB4InstrumentMapper README].
+
+Jaguar firmware update [CONFIRMED, Harmonix instructions re-hosted by the Clone Hero wiki; original help page archived]:
+- The Clone Hero wiki says the Jaguar needs a firmware update to work with the Xbox One receiver; the RB4InstrumentMapper README says the same.
+- No documented way to read the Jaguar firmware version from Windows was found. The pairing and input test is the practical check [ASSUMPTION].
+- The firmware tool (`HmxGuitarFlashTool.exe`) runs on Windows only; the instructions say the firmware cannot be applied using a Mac.
+- Steps: download the firmware, remove the pickguard (slide the neck clasp up, fold the neck back, pull the pickguard up from the notch), connect microUSB (port next to the D-pad), click Ready, hold the large Red and Blue frets plus Xbox Guide until complete; on failure click Retry and hold the buttons again.
+- Official links: instructions `https://wiki.clonehero.net/books/guides-and-tutorials/page/rock-band-4-jaguar-firmware-update`, firmware `https://bit.ly/xb1jaguarfw`, archived Harmonix page `https://web.archive.org/web/20230127151105/https://harmonix.zendesk.com/hc/en-us/articles/115004839308-MANDATORY-Xbox-One-Jaguar-guitar-controller-firmware-update` [CONFIRMED, wiki page].
+- Backstage must ask before installing the firmware and must not run the flash tool itself [PROPOSED].
+
 ### 2.5 Automatic guitar detection and connection
 
 What Backstage can detect without extra hardware [PROPOSED]:
-1. **Adapter present / missing / driver error.** Query Windows Plug and Play device records for `VID_045E` and `PID_02FE`, and read the status. No admin rights needed for a read [ASSUMPTION to confirm: `Get-PnpDevice` works as a normal user for status].
+1. **Adapter present / missing / driver error.** Query Windows Plug and Play device records for both official adapter IDs (`VID_045E&PID_02E6` and `VID_045E&PID_02FE`), and read the status, driver problem code, driver version and the `mt7612US`/`xboxgip` service state. Backstage's Windows probe reads these through WMI, read-only, with no admin rights [REPORTED for the IDs and service names; ASSUMPTION to confirm that WMI reads work as a normal user].
 2. **Adapter revisions.** Gen 1 and Gen 2 adapters look the same to software. Both work [REPORTED, RB4InstrumentMapper README].
 3. **Guitar paired.** After a guitar syncs, Windows lists an "Xbox compatible game controller" device, and Clone Hero v1.1 shows the instrument. The exact PnP ID or device interface of a paired RB4 guitar is **not yet documented here** [ASSUMPTION; test in Phase 3].
 4. **Clone Hero version.** Read the file version of `clonehero.exe` or its registry entry. If it is below 1.1, show the "update Clone Hero" step and offer RB4InstrumentMapper as an optional legacy path [PROPOSED].

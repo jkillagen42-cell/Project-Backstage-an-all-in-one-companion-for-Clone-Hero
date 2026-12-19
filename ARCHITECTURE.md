@@ -246,6 +246,26 @@ See `GHOST_PERFORMER.md`. The selected option is independent applications that t
 - Audio routing allows one playback owner per output and flags duplicate playback, loopback feedback and summed-peak clipping. Original stems and preloaded song data come first; Demucs stays optional. [EXPERIMENTAL]
 - The local API host and the Windows/Linux capture adapters are not built yet. Physical hardware, Clone Hero gameplay and target-PC audio latency remain unverified.
 
+### 4.12 Controller Center (unified)
+
+The Controller Setup section becomes the **Controller Center**. It brings the Jaguar–Clone Hero setup guide and the controller lab into one screen [PROPOSED; core rules and probes are EXPERIMENTAL until CI and physical checks pass].
+
+| Part | Where | Behaviour |
+| --- | --- | --- |
+| Rules and advice | `Backstage.Core/ControllerCenter.cs` (`ControllerCenterRules`, `ControllerProbeFactory`) | Deterministic health checks, pairing wizard, native-versus-legacy path, mapping recommendations, firmware advice and repair plan. No hardware is touched. |
+| Windows probe | `Backstage.Platform/WindowsControllerProbe.cs` | Read-only WMI/registry probe: both official adapter IDs (`02E6` original model 1713, `02FE` slim model 1790), driver problem code/version, `mt7612US` and `xboxgip` service state, paired "Xbox compatible game controller", RB4InstrumentMapper/ViGEmBus install entries, MIDI devices. No admin rights, no writes. |
+| Live XInput test | `Backstage.Platform/XInputProbe.cs`, `XInputDecoder` in Core | Polls XInput slots 0–3 (every 50 ms while the test is on) and decodes the virtual Xbox 360 controller that RB4InstrumentMapper creates in ViGEmBus guitar mode: frets, both strums (D-pad), whammy (right stick X), tilt (right stick Y positive half), pickup switch (left trigger 1–5), lower-fret flag (L3), Start/Back. Clone Hero v1.1 native input is not exposed to XInput; physical input stays unverified. |
+| Simulated live test | `VirtualHardwareLab`, `ControllerSession` | Software-only tests of frets, strum, whammy, tilt, Star Power, pickup switch, duplicate-input fault, disconnect/reconnect and saved-profile restore. Always labelled simulated. |
+| Saved profiles | `ControllerProfileStore` | JSON profiles in `%LOCALAPPDATA%\Backstage\controllers\profiles.json`; atomic write, corrupt-file backup, restore by controller kind on (simulated) reconnect. |
+| MIDI Learn and MIDI profiles | `MidiPerformanceEngine`, `MidiLearnSession`, `MidiProfileTemplates`, `MidiProfileCodec` | Assumed five-fret/six-fret templates, simulated Nektar Impact LX25+ device, MIDI Learn capture of a Note On/CC, editable JSON import/export and save to `%LOCALAPPDATA%\Backstage\controllers\midi-profile.json`. Physical MIDI input is unverified. |
+| Duplicate inputs and latency | `DuplicateInputDetector`, `ControllerLatencyProbe` | Flags repeated presses without release, chatter within 60 ms, releases without a press and repeated axis samples. Latency values are software timing estimates, never end-to-end latency. |
+| Repair actions | `ControllerRepairRunner` in Platform | Opens Device Manager, Windows Update, Bluetooth settings or `joy.cpl`; opens official ViGEmBus/RB4InstrumentMapper installer downloads, official firmware instructions/download, Clone Hero; or restarts the PC. The UI confirms before installing, downloading firmware, opening Windows Update or restarting, and mentions UAC when admin rights apply. No registry writes. |
+
+Rules:
+- Prefer the native Clone Hero v1.1+ path; show RB4InstrumentMapper with ViGEmBus only for Clone Hero older than 1.1 or when the user chooses the legacy path. Running the mapper beside Clone Hero v1.1 is untested [ASSUMPTION].
+- The Jaguar firmware version cannot be read from Windows with documented tools; the pairing and input test is the check. Backstage only opens the official instructions/download after confirmation and never runs `HmxGuitarFlashTool.exe`.
+- Every health result keeps "physical verification: unverified" separate from simulated results.
+
 ---
 
 ## 5. Storage layout
@@ -254,6 +274,9 @@ See `GHOST_PERFORMER.md`. The selected option is independent applications that t
 %LOCALAPPDATA%\Backstage\
   config.json                 user settings (paths, channels, UI preferences)
   library.db                  SQLite index, playlists, favourites, play history
+  controllers\
+    profiles.json             saved controller profiles (kind, path, auto-reconnect)
+    midi-profile.json         saved MIDI Learn profile (assumed templates and edits)
   logs\                       rolling local logs (no telemetry, auto-pruned)
   cache\
     search\                   cached source results (expiring)

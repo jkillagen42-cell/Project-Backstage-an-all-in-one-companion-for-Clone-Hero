@@ -46,6 +46,7 @@ public enum SimulatedControl
     Start,
     Select,
     Pause,
+    PickupSwitch,
 }
 
 public enum CloneHeroButton
@@ -125,6 +126,8 @@ public sealed class SimulatedController
     public bool StarPower { get; internal set; }
     public bool StuckFretFault { get; internal set; }
     public bool UnresponsiveStrumFault { get; internal set; }
+    public bool DuplicateInputFault { get; internal set; }
+    public int PickupPosition { get; internal set; }
     public double DropRate { get; internal set; }
     public int DroppedInputs { get; internal set; }
 
@@ -237,6 +240,27 @@ public sealed class VirtualHardwareLab
         if (controller is not null) controller.UnresponsiveStrumFault = unresponsive;
     }
 
+    /// <summary>Modelled fault: every input event is emitted twice, as if two programs or drivers both reported it.</summary>
+    public void SetDuplicateInputFault(string deviceId, bool duplicate)
+    {
+        var controller = Find(deviceId);
+        if (controller is not null) controller.DuplicateInputFault = duplicate;
+    }
+
+    /// <summary>Sets the Jaguar pickup switch position (1..5). An unchanged position emits nothing.</summary>
+    public IReadOnlyList<SimulatedInputEvent> SetPickupSwitch(string deviceId, int position)
+    {
+        var controller = Find(deviceId);
+        if (controller is null || !IsLive(controller)) return Array.Empty<SimulatedInputEvent>();
+        var clamped = Math.Clamp(position, 1, 5);
+        if (controller.PickupPosition == clamped) return Array.Empty<SimulatedInputEvent>();
+        if (ShouldDrop(controller)) return Array.Empty<SimulatedInputEvent>();
+
+        controller.PickupPosition = clamped;
+        var evt = Event(deviceId, SimulatedControl.PickupSwitch, true, (clamped - 1) / 4.0, "Simulated pickup switch position.");
+        return controller.DuplicateInputFault ? new[] { evt, evt } : new[] { evt };
+    }
+
     /// <summary>Clears a stuck-fret fault and releases any frets that were left held.</summary>
     public IReadOnlyList<SimulatedInputEvent> ClearStuckFretFault(string deviceId)
     {
@@ -261,6 +285,7 @@ public sealed class VirtualHardwareLab
     {
         var controller = Find(deviceId);
         if (controller is null || !IsLive(controller)) return Array.Empty<SimulatedInputEvent>();
+        if (control == SimulatedControl.PickupSwitch) return Array.Empty<SimulatedInputEvent>();
 
         var fret = FretFlagOrNull(control);
         if (fret is not null && !pressed && controller.StuckFretFault && controller.Frets.HasFlag(fret.Value))
@@ -287,7 +312,8 @@ public sealed class VirtualHardwareLab
             }
         }
 
-        return new[] { Event(deviceId, control, pressed, pressed ? 1 : 0, "Simulated controller input.") };
+        var evt = Event(deviceId, control, pressed, pressed ? 1 : 0, "Simulated controller input.");
+        return controller.DuplicateInputFault ? new[] { evt, evt } : new[] { evt };
     }
 
     /// <summary>Sets whammy 0..1. An unchanged value emits nothing.</summary>
@@ -301,10 +327,8 @@ public sealed class VirtualHardwareLab
         if (ShouldDrop(controller)) return Array.Empty<SimulatedInputEvent>();
 
         controller.Whammy = clamped;
-        return new[]
-        {
-            Event(deviceId, SimulatedControl.Whammy, clamped > 0, clamped, "Simulated whammy value."),
-        };
+        var evt = Event(deviceId, SimulatedControl.Whammy, clamped > 0, clamped, "Simulated whammy value.");
+        return controller.DuplicateInputFault ? new[] { evt, evt } : new[] { evt };
     }
 
     /// <summary>Releases every held input for a controller, then forgets it as connected.</summary>

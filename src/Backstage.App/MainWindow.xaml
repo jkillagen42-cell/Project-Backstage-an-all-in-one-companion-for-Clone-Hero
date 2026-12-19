@@ -34,7 +34,7 @@
                             <DataTrigger Binding="{Binding SelectedSection}" Value="My Library">
                                 <Setter Property="ContentTemplate" Value="{DynamicResource LibraryTemplate}" />
                             </DataTrigger>
-                            <DataTrigger Binding="{Binding SelectedSection}" Value="Controller Setup">
+                            <DataTrigger Binding="{Binding SelectedSection}" Value="Controller Center">
                                 <Setter Property="ContentTemplate" Value="{DynamicResource ControllerTemplate}" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding SelectedSection}" Value="Settings">
@@ -184,25 +184,211 @@
 
         <DataTemplate x:Key="ControllerTemplate">
             <StackPanel>
-                <TextBlock Text="Controller Setup" Style="{StaticResource Title}" />
-                <TextBlock Text="Physical device checks are separate from software simulation. No connected hardware is assumed." Style="{StaticResource Subtitle}" />
+                <TextBlock Text="Controller Center" Style="{StaticResource Title}" />
+                <TextBlock Text="One place for adapter, driver, pairing, mapping, firmware and MIDI checks. Physical device checks are separate from software simulation. No connected hardware is assumed." Style="{StaticResource Subtitle}" />
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
-                        <TextBlock Text="Controller" Style="{StaticResource SectionHeader}" />
+                        <TextBlock Text="Diagnose and Repair" Style="{StaticResource SectionHeader}" />
                         <ComboBox ItemsSource="{Binding ControllerModels}" SelectedItem="{Binding SelectedControllerModel, Mode=TwoWay}" Style="{StaticResource Combo}" HorizontalAlignment="Left" AutomationProperties.Name="Controller model" />
-                        <TextBlock Text="{Binding ControllerGuide}" Margin="0,12,0,0" TextWrapping="Wrap" />
-                        <Button Content="Check adapter (read-only)" Command="{Binding ProbeAdapterCommand}" Style="{StaticResource SmallButton}" HorizontalAlignment="Left" Margin="0,12,0,0" />
-                        <TextBlock Text="{Binding ControllerProbeStatus}" Margin="0,8,0,0" TextWrapping="Wrap" />
-                        <TextBlock Text="{Binding ControllerSimulatedState}" Foreground="{StaticResource CreamDim}" Margin="0,8,0,0" TextWrapping="Wrap" />
+                        <WrapPanel Margin="0,10,0,0">
+                            <Button Content="Diagnose and Repair" Command="{Binding DiagnoseAndRepairCommand}" Style="{StaticResource GoldButton}" Margin="0,0,8,6" />
+                            <Button Content="Simulated check" Command="{Binding RunSimulatedControllerCheckCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                            <Button Content="Run recommended fix" Command="{Binding RunRecommendedRepairCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                            <Button Content="Check adapter (read-only)" Command="{Binding ProbeAdapterCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                        </WrapPanel>
+                        <TextBlock Text="{Binding ControllerSummary}" FontWeight="SemiBold" Margin="0,8,0,0" />
+                        <TextBlock Text="{Binding ControllerDiagnosisStatus}" Margin="0,6,0,0" />
+                        <TextBlock Text="{Binding ControllerConnectionTitle}" Foreground="{StaticResource Gold}" FontWeight="SemiBold" Margin="0,10,0,0" />
+                        <TextBlock Text="{Binding ControllerConnectionDetail}" Margin="0,4,0,0" />
+                        <TextBlock Text="Repair plan (Backstage asks before installing, downloading firmware, opening Windows Update or restarting)" Style="{StaticResource SectionHeader}" />
+                        <ItemsControl ItemsSource="{Binding ControllerRepairRows}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,4">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding Description}" Foreground="{StaticResource CreamDim}" />
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Content="Run" VerticalAlignment="Center" Margin="10,0,0,0"
+                                                Command="{Binding DataContext.ApplyRepairCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}" Style="{StaticResource SmallButton}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                     </StackPanel>
                 </Border>
+
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
-                        <TextBlock Text="Live state guidance" Style="{StaticResource SectionHeader}" />
-                        <TextBlock Text="Disconnected: check the cable or adapter, then reconnect and re-check in Clone Hero's input viewer." TextWrapping="Wrap" />
-                        <TextBlock Text="Reconnected: release any stuck fret or strum in Clone Hero before playing. Physical disconnect/reconnect behavior is not verified by Backstage." Foreground="{StaticResource CreamDim}" Margin="0,6,0,0" TextWrapping="Wrap" />
-                        <TextBlock Text="MIDI controllers (experimental)" Style="{StaticResource SectionHeader}" Margin="0,14,0,6" />
-                        <TextBlock Text="Clone Hero supports MIDI drum kits natively. A general MIDI keyboard may need keyboard-input translation. Backstage's MIDI Learn and saved mappings are experimental until a physical device and Clone Hero input path are verified." Foreground="{StaticResource CreamDim}" TextWrapping="Wrap" />
+                        <TextBlock Text="Health checks" Style="{StaticResource SectionHeader}" />
+                        <ItemsControl ItemsSource="{Binding ControllerHealthRows}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,4">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="95" /><ColumnDefinition Width="210" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Status}" Foreground="{StaticResource Gold}" FontWeight="Bold" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" />
+                                        <TextBlock Grid.Column="2" Text="{Binding Detail}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Pairing wizard" Style="{StaticResource SectionHeader}" />
+                        <ItemsControl ItemsSource="{Binding ControllerWizardRows}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,5">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="95" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Status}" Foreground="{StaticResource Gold}" FontWeight="Bold" />
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding Detail}" Foreground="{StaticResource CreamDim}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Mapping recommendations" Style="{StaticResource SectionHeader}" />
+                        <ItemsControl ItemsSource="{Binding ControllerMappingRows}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,4">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="180" /><ColumnDefinition Width="190" /><ColumnDefinition Width="150" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Control}" FontWeight="SemiBold" />
+                                        <TextBlock Grid.Column="1" Text="{Binding VirtualInput}" />
+                                        <TextBlock Grid.Column="2" Text="{Binding CloneHeroBinding}" Foreground="{StaticResource Gold}" />
+                                        <TextBlock Grid.Column="3" Text="{Binding Note}" Foreground="{StaticResource CreamDim}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Firmware" Style="{StaticResource SectionHeader}" />
+                        <TextBlock Text="{Binding ControllerFirmwareTitle}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding ControllerFirmwareDetail}" Margin="0,6,0,0" />
+                        <TextBlock Text="{Binding ControllerFirmwareSteps}" Margin="0,6,0,0" />
+                        <WrapPanel Margin="0,10,0,0">
+                            <Button Content="Firmware instructions" Command="{Binding OpenFirmwareInstructionsCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                            <Button Content="Firmware download (ask first)" Command="{Binding OpenFirmwareDownloadCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Live input test" Style="{StaticResource SectionHeader}" />
+                        <TextBlock Text="Simulated lab: software only. XInput live test: reads the virtual Xbox 360 controller created by RB4InstrumentMapper in ViGEmBus mode. Clone Hero v1.1 native input is not exposed to XInput. Physical input is unverified." Foreground="{StaticResource CreamDim}" />
+                        <WrapPanel Margin="0,8,0,0">
+                            <Button Content="Start simulated test" Command="{Binding StartSimulatedLiveTestCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                            <Button Content="Start XInput live test" Command="{Binding StartXInputTestCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                            <Button Content="Stop live test" Command="{Binding StopLiveTestCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                            <Button Content="Measure simulated latency" Command="{Binding MeasureSimulatedLatencyCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                        </WrapPanel>
+                        <TextBlock Text="{Binding ControllerLiveStatus}" Margin="0,6,0,0" />
+                        <TextBlock Text="{Binding ControllerLiveStateText}" Foreground="{StaticResource Gold}" Margin="0,6,0,0" />
+                        <ItemsControl ItemsSource="{Binding ControllerLiveRows}" Margin="0,8,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,2">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="230" /><ColumnDefinition Width="70" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Name}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding State}" Foreground="{StaticResource Gold}" FontWeight="Bold" />
+                                        <TextBlock Grid.Column="2" Text="{Binding Value}" Foreground="{StaticResource CreamDim}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="Simulated controls" Style="{StaticResource SectionHeader}" />
+                        <WrapPanel>
+                            <Button Content="Green" Command="{Binding SimulatePressCommand}" CommandParameter="Green" Style="{StaticResource SmallButton}" Margin="0,0,6,6" />
+                            <Button Content="Red" Command="{Binding SimulatePressCommand}" CommandParameter="Red" Style="{StaticResource SmallButton}" Margin="0,0,6,6" />
+                            <Button Content="Yellow" Command="{Binding SimulatePressCommand}" CommandParameter="Yellow" Style="{StaticResource SmallButton}" Margin="0,0,6,6" />
+                            <Button Content="Blue" Command="{Binding SimulatePressCommand}" CommandParameter="Blue" Style="{StaticResource SmallButton}" Margin="0,0,6,6" />
+                            <Button Content="Orange" Command="{Binding SimulatePressCommand}" CommandParameter="Orange" Style="{StaticResource SmallButton}" Margin="0,0,6,6" />
+                            <Button Content="Strum up" Command="{Binding SimulatePressCommand}" CommandParameter="StrumUp" Style="{StaticResource SmallButton}" Margin="0,0,6,6" />
+                            <Button Content="Strum down" Command="{Binding SimulatePressCommand}" CommandParameter="StrumDown" Style="{StaticResource SmallButton}" Margin="0,0,6,6" />
+                            <Button Content="Tilt" Command="{Binding SimulatePressCommand}" CommandParameter="Tilt" Style="{StaticResource SmallButton}" Margin="0,0,6,6" />
+                            <Button Content="Star Power" Command="{Binding SimulatePressCommand}" CommandParameter="StarPower" Style="{StaticResource SmallButton}" Margin="0,0,6,6" />
+                            <Button Content="Whammy 0%" Command="{Binding SimulateWhammyCommand}" CommandParameter="0" Style="{StaticResource SmallButton}" Margin="0,0,6,6" />
+                            <Button Content="Whammy 50%" Command="{Binding SimulateWhammyCommand}" CommandParameter="50" Style="{StaticResource SmallButton}" Margin="0,0,6,6" />
+                            <Button Content="Whammy 100%" Command="{Binding SimulateWhammyCommand}" CommandParameter="100" Style="{StaticResource SmallButton}" Margin="0,0,6,6" />
+                            <Button Content="Pickup 1" Command="{Binding SimulatePickupCommand}" CommandParameter="1" Style="{StaticResource SmallButton}" Margin="0,0,6,6" />
+                            <Button Content="Pickup 2" Command="{Binding SimulatePickupCommand}" CommandParameter="2" Style="{StaticResource SmallButton}" Margin="0,0,6,6" />
+                            <Button Content="Pickup 3" Command="{Binding SimulatePickupCommand}" CommandParameter="3" Style="{StaticResource SmallButton}" Margin="0,0,6,6" />
+                            <Button Content="Pickup 4" Command="{Binding SimulatePickupCommand}" CommandParameter="4" Style="{StaticResource SmallButton}" Margin="0,0,6,6" />
+                            <Button Content="Pickup 5" Command="{Binding SimulatePickupCommand}" CommandParameter="5" Style="{StaticResource SmallButton}" Margin="0,0,6,6" />
+                            <Button Content="Disconnect" Command="{Binding SimulateDisconnectCommand}" Style="{StaticResource SmallButton}" Margin="0,0,6,6" />
+                            <Button Content="Reconnect" Command="{Binding SimulateReconnectCommand}" Style="{StaticResource SmallButton}" Margin="0,0,6,6" />
+                        </WrapPanel>
+                        <TextBlock Text="{Binding ControllerDuplicateText}" Foreground="{StaticResource Gold}" Margin="0,6,0,0" />
+                        <TextBlock Text="{Binding ControllerLatencyText}" Foreground="{StaticResource CreamDim}" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Saved controller profiles" Style="{StaticResource SectionHeader}" />
+                        <TextBlock Text="Profiles are stored in Backstage's own data folder. The simulated session restores a saved profile automatically on reconnect. Physical reconnection is unverified." Foreground="{StaticResource CreamDim}" />
+                        <TextBox Text="{Binding ControllerProfileName, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputBox}" Margin="0,8,0,8" AutomationProperties.Name="Controller profile name" ToolTip="Profile name (optional)" />
+                        <WrapPanel>
+                            <Button Content="Save current profile" Command="{Binding SaveControllerProfileCommand}" Style="{StaticResource GoldButton}" Margin="0,0,8,6" />
+                            <Button Content="Apply selected profile" Command="{Binding ApplySelectedControllerProfileCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                            <Button Content="Delete selected profile" Command="{Binding DeleteSelectedControllerProfileCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                        </WrapPanel>
+                        <ListBox ItemsSource="{Binding ControllerProfiles}" SelectedItem="{Binding SelectedControllerProfile, Mode=TwoWay}"
+                                 DisplayMemberPath="Display" Height="110" Margin="0,8,0,0" AutomationProperties.Name="Saved controller profiles" />
+                        <TextBlock Text="{Binding ControllerProfileStatus}" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="MIDI keyboard (Nektar Impact LX25+)" Style="{StaticResource SectionHeader}" />
+                        <TextBlock Text="{Binding MidiStatus}" />
+                        <WrapPanel Margin="0,8,0,0">
+                            <Button Content="Five-fret template" Command="{Binding LoadMidiFiveFretTemplateCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                            <Button Content="Six-fret template" Command="{Binding LoadMidiSixFretTemplateCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                        </WrapPanel>
+                        <TextBlock Text="MIDI Learn (simulated device)" Style="{StaticResource SectionHeader}" Margin="0,10,0,4" />
+                        <WrapPanel>
+                            <ComboBox Width="150" ItemsSource="{Binding MidiLearnActions}" SelectedItem="{Binding SelectedMidiLearnAction, Mode=TwoWay}" Style="{StaticResource Combo}" Margin="0,0,8,6" AutomationProperties.Name="MIDI Learn action" />
+                            <ComboBox Width="150" ItemsSource="{Binding MidiLearnKinds}" SelectedItem="{Binding MidiLearnMessageKind, Mode=TwoWay}" Style="{StaticResource Combo}" Margin="0,0,8,6" AutomationProperties.Name="MIDI Learn message kind" />
+                            <TextBox Width="70" Text="{Binding MidiLearnNumber, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputBox}" Margin="0,0,8,6" ToolTip="MIDI note or CC number" AutomationProperties.Name="MIDI note or CC number" />
+                            <TextBox Width="60" Text="{Binding MidiLearnChannel, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputBox}" Margin="0,0,8,6" ToolTip="MIDI channel (0..15)" AutomationProperties.Name="MIDI channel" />
+                        </WrapPanel>
+                        <WrapPanel>
+                            <Button Content="Arm MIDI Learn" Command="{Binding ArmMidiLearnCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                            <Button Content="Simulate MIDI event" Command="{Binding SendMidiEventCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                            <Button Content="Import JSON" Command="{Binding ImportMidiProfileJsonCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                            <Button Content="Save MIDI profile" Command="{Binding SaveMidiProfileCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                        </WrapPanel>
+                        <TextBlock Text="{Binding MidiEventText}" Foreground="{StaticResource Gold}" Margin="0,4,0,0" />
+                        <TextBox Text="{Binding MidiProfileJson, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputBox}" AcceptsReturn="True" TextWrapping="Wrap" Height="130" Margin="0,8,0,0" AutomationProperties.Name="MIDI profile JSON" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Setup guidance" Style="{StaticResource SectionHeader}" />
+                        <TextBlock Text="{Binding ControllerGuide}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding ControllerProbeStatus}" Foreground="{StaticResource CreamDim}" Margin="0,8,0,0" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding ControllerSimulatedState}" Foreground="{StaticResource CreamDim}" Margin="0,6,0,0" TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
             </StackPanel>

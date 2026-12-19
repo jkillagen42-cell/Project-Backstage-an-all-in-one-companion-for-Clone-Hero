@@ -4,10 +4,19 @@ using Backstage.Core;
 
 namespace Backstage.Platform;
 
-/// <summary>Read-only Plug and Play probe for the Xbox Wireless Adapter (VID_045E&amp;PID_02FE). No admin rights.</summary>
+/// <summary>
+/// Read-only Plug and Play probe for the Xbox Wireless Adapter for Windows. Both official adapter
+/// versions are accepted: original (model 1713, VID_045E&amp;PID_02E6) and slim (model 1790, VID_045E&amp;PID_02FE).
+/// No admin rights are needed for these reads.
+/// </summary>
 public static class WindowsDeviceProbe
 {
     public const string AdapterHardwareId = "USB\\VID_045E&PID_02FE";
+    public const string AdapterHardwareIdOriginal = "USB\\VID_045E&PID_02E6";
+    public const string AdapterHardwareIdSlim = "USB\\VID_045E&PID_02FE";
+
+    public const string AdapterWhereClause =
+        "(PNPDeviceID LIKE '%VID_045E&PID_02E6%' OR PNPDeviceID LIKE '%VID_045E&PID_02FE%')";
 
     public sealed record PnpDevice(string? FriendlyName, string? InstanceId, string? Status, string? PnpClass, bool Present);
 
@@ -45,7 +54,7 @@ public static class WindowsDeviceProbe
         try
         {
             using var searcher = new ManagementObjectSearcher(
-                "SELECT Name, PNPDeviceID, Status, PNPClass, ConfigManagerErrorCode FROM Win32_PnPEntity WHERE PNPDeviceID LIKE '%VID_045E&PID_02FE%'");
+                "SELECT Name, PNPDeviceID, Status, PNPClass, ConfigManagerErrorCode FROM Win32_PnPEntity WHERE " + AdapterWhereClause);
             using var results = searcher.Get();
             foreach (ManagementObject mo in results)
             {

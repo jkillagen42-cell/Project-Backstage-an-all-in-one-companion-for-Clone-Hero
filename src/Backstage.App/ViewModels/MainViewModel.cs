@@ -28,7 +28,7 @@ public sealed partial class MainViewModel : ObservableObject
     public MainViewModel()
     {
         _config = _settings.Load();
-        Sections = new[] { "Home", "Discover", "My Library", "Controller Setup", "Settings", "Update Centre" };
+        Sections = new[] { "Home", "Discover", "My Library", "Controller Center", "Settings", "Update Centre" };
         SelectedSection = "Home";
         ControllerModels = new[]
         {
@@ -113,7 +113,8 @@ public sealed partial class MainViewModel : ObservableObject
     partial void OnSelectedSectionChanged(string value)
     {
         if (value == "My Library") _ = RefreshLibraryAsync();
-        if (value == "Controller Setup") UpdateControllerGuide();
+        if (value == "Controller Center") { RefreshControllerCenter(); _ = DiagnoseControllerAsync(); }
+        else { StopControllerCenterLive(); }
         if (value == "Settings") RefreshSettingsBackups();
         if (value == "Update Centre" && UpdateStatus.Length == 0) UpdateStatus = "Press Check for updates to ask GitHub Releases for the newest version.";
     }
@@ -122,6 +123,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         UpdateControllerGuide();
         if (_config.GuitarModel != value) { _config.GuitarModel = value; SaveConfig(); }
+        if (SelectedSection == "Controller Center") RefreshControllerCenter();
     }
 
     partial void OnUpdateChannelChanged(string value)
@@ -193,7 +195,7 @@ public sealed partial class MainViewModel : ObservableObject
             "Drum kit" => "Drum kit: Clone Hero supports MIDI drum kits natively. Mapping and latency are not verified by Backstage.",
             _ => "Other controller: Windows must list it as a game controller. Clone Hero mapping is not verified.",
         };
-        if (SelectedSection == "Controller Setup") UpdateControllerGuide();
+        if (SelectedSection == "Controller Center") { UpdateControllerGuide(); RefreshControllerCenter(); }
 
         Checks.Clear();
         foreach (var c in DiagnosticsRules.Evaluate(_install, _adapter, 0))
@@ -472,7 +474,7 @@ public sealed partial class MainViewModel : ObservableObject
             "Jaguar" => """
                 Rock Band 4 Jaguar with the Xbox Wireless Adapter for Windows
                 Adapter status: Backstage only reports whether Windows sees the adapter. Pairing and Clone Hero input are NOT verified.
-                Firmware: a Jaguar needs a firmware update before it can pair with the Xbox One wireless receiver (Harmonix support). Do this first if you have not.
+                Firmware: a Jaguar needs a firmware update only if it will not pair with the Xbox One wireless receiver (Harmonix instructions). Check pairing first; do not update if the guitar already pairs and works.
                 Sync steps:
                 1. Plug the adapter into a USB port on the PC. Wait a few seconds.
                 2. Press the sync button on the adapter; its light starts to flash.
@@ -480,7 +482,7 @@ public sealed partial class MainViewModel : ObservableObject
                 4. Hold the sync button on the guitar (near the D-pad on the Jaguar) until the Xbox button light flashes quickly.
                 5. Wait for both lights to stay solid.
                 If it does not sync: Windows Settings > Bluetooth & other devices > Add Bluetooth or other device > Everything else > hold guitar sync > choose "Xbox compatible game controller". Restart the PC and try again if it still fails.
-                Native mapping: Clone Hero v1.1+ supports Xbox One guitars natively. Verify every fret, strum, whammy, tilt and Star Power in Clone Hero's input viewer; Backstage has not verified them.
+                Native mapping: Clone Hero v1.1+ supports Xbox One guitars natively. Verify every fret, strum, whammy, tilt, pickup switch and Star Power in Clone Hero's input viewer; Backstage has not verified them.
                 """,
             "Stratocaster" => """
                 Rock Band 4 Stratocaster with the Xbox Wireless Adapter for Windows
@@ -553,6 +555,8 @@ public sealed partial class MainViewModel : ObservableObject
         AdapterDetail = _adapter.Message;
         ControllerProbeStatus = $"{AdapterTitle}\n{AdapterDetail}";
         ControllerSimulatedState = DescribeSimulatedController(SelectedControllerModel);
+        _controllerSnapshot = _controllerSnapshot with { Adapter = _adapter };
+        if (SelectedSection == "Controller Center") RefreshControllerCenter();
     }
 
     // ---------- Settings ----------

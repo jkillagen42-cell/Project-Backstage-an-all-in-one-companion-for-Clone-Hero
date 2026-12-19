@@ -29,6 +29,7 @@ public static class Program
                 "update" => await UpdateAsync(rest),
                 "rollback" => await RollbackAsync(rest),
                 "ghost-lab" => GhostLab(rest),
+                "controller-center" => ControllerCenter(rest),
                 "version" => Version(),
                 _ => Help(cmd),
             };
@@ -75,6 +76,7 @@ public static class Program
               Backstage.Cli update                                    Download the newest Backstage update and restart
               Backstage.Cli rollback [--to X.Y.Z]                     Roll back the installed Backstage to an older release
               Backstage.Cli ghost-lab [--json]                        Run the simulated Ghost Performer lab (no hardware)
+              Backstage.Cli controller-center [--model X] [--json]     Read-only Controller Center diagnosis (no changes)
               Backstage.Cli version                                   Print the Backstage version
 
             Exit codes: 0 success, 1 error, 2 usage.
@@ -405,6 +407,42 @@ public static class Program
         Console.WriteLine($"Clock: quality={snapshot.Clock.Quality}, source={snapshot.Clock.Source}, confidence={snapshot.Clock.Confidence:0.000}");
         if (json) Console.WriteLine(GhostApiCodec.Serialize(snapshot));
         Console.WriteLine("End of simulated lab. These numbers are synthetic, not physical measurements.");
+        return 0;
+    }
+
+    private static int ControllerCenter(List<string> rest)
+    {
+        bool json = rest.Contains("--json", StringComparer.OrdinalIgnoreCase);
+        string? model = null;
+        for (int i = 0; i < rest.Count - 1; i++) if (rest[i] == "--model") model = rest[i + 1];
+
+        var cfg = LoadConfig();
+        var install = FindInstall(cfg, null);
+        var kind = ControllerCatalog.Parse(string.IsNullOrWhiteSpace(model) ? cfg.GuitarModel : model);
+        var snapshot = WindowsControllerProbe.Probe(install);
+        var report = ControllerCenterRules.Evaluate(snapshot, kind);
+
+        Console.WriteLine($"Controller Center: {ControllerCatalog.DisplayName(kind)} (read-only; physical input and firmware state are unverified)");
+        Console.WriteLine(report.Summary);
+        Console.WriteLine($"Connection: {report.Connection.Title} - {report.Connection.Detail}");
+        Console.WriteLine("Health:");
+        foreach (var c in report.Health)
+            Console.WriteLine($"  [{c.Status,-10}] {c.Name}: {c.Detail}");
+        Console.WriteLine("Pairing wizard:");
+        foreach (var s in report.Wizard)
+            Console.WriteLine($"  [{s.Status,-7}] {s.Title}");
+        Console.WriteLine("Repair plan (the app asks before installing, opening Windows Update or restarting):");
+        foreach (var a in report.Repairs)
+            Console.WriteLine($"  - {a.Title}{(a.RequiresConfirmation ? " (asks first)" : "")}{(a.RequiresAdmin ? " (UAC)" : "")}: {a.Description}");
+        if (json)
+        {
+            var options = new System.Text.Json.JsonSerializerOptions
+            {
+                WriteIndented = true,
+                Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() },
+            };
+            Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(report, options));
+        }
         return 0;
     }
 

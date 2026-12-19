@@ -1,7 +1,8 @@
 # Project Backstage — Continuation Checkpoint
 
 - Status: the .NET solution builds and passes its tests in CI for commit `2deb995` [CONFIRMED; GitHub Actions]. Manual UI and physical-device verification are still pending.
-- Stack: .NET 8, WPF, SQLite, Velopack and xUnit. No new dependencies were added.
+- The Controller Center work added after `2deb995` has not been built or test-run yet; CI has not run on it [UNVERIFIED].
+- Stack: .NET 8, WPF, SQLite, Velopack and xUnit. No new dependencies were added (XInput is a Windows P/Invoke; WMI uses the existing System.Management).
 - The existing GitHub repository and its visibility remain unchanged.
 
 ## Current implementation
@@ -9,18 +10,19 @@
 - The solution contains Core, Platform, CLI, WPF App, Core tests and Windows platform tests.
 - The first-song UI draft includes Chorus Encore search, filters, paging, cancellation, `.sng` installation, a library scan, Clone Hero discovery/launch, and settings backup/restore.
 - Safe download and `.sng` validation code includes synthetic regression tests.
-- A Windows build/test and Ubuntu Core-test workflow exists. For commit `235a29f`, the Windows job (build, core tests and platform tests) and the Ubuntu `core-linux` job (core tests) passed [CONFIRMED; GitHub Actions]. The exact test counts were not read from the run logs.
-- The selected Ghost Performer architecture is independent apps with a documented loopback-only local API [PROPOSED; `GHOST_PERFORMER.md`]. The experimental core module (`Backstage.Core.GhostPerformer/`, `GhostPerformerTests.cs`), the in-process `ghost/v1` snapshot contract (`GhostPerformanceSession`) and the `ghost-lab` CLI command are verified by CI at `235a29f`.
-- The simulated controller and adapter lab (`SimulatedHardware.cs`, `SimulatedHardwareTests.cs`) is verified by CI at `235a29f`. All of its states and mappings are labelled simulated.
-- The progress/cancellable library scan, synthetic-library benchmark harness and update recovery journal are verified by CI at `870d034` on Windows and Linux. The unified Controller Setup screen (Jaguar, Stratocaster, Riffmaster, MIDI keyboard, drum kit, other controllers, simulated-lab labels) is verified by CI at `870d034`; manual 1080p/1440p and Windows-scaling checks are still pending.
-- MIDI qualification groundwork (simulated device discovery, bounded event diagnostics, software latency probe and assumed five/six-fret templates in `GhostMidiLab.cs` with `GhostMidiLabTests.cs`) is verified by CI at `2deb995` on Windows and Linux.
-- The remaining requested milestones—the loopback HTTP host, Backstage Ghost Performer UI, Windows/Linux capture adapters and the full MIDI Learn/mapping UI—are not fully implemented.
+- A Windows build/test and Ubuntu Core-test workflow exists. For commit `2deb995` the Windows job (build, core tests and platform tests) and the Ubuntu `core-linux` job (core tests) passed [CONFIRMED; GitHub Actions]. The exact test counts were not read from the run logs.
+- The selected Ghost Performer architecture is independent apps with a documented loopback-only local API [PROPOSED; `GHOST_PERFORMER.md`]. The experimental core module (`Backstage.Core.GhostPerformer/`, `GhostPerformerTests.cs`), the in-process `ghost/v1` snapshot contract (`GhostPerformanceSession`) and the `ghost-lab` CLI command are verified by CI at `2deb995`.
+- The simulated controller and adapter lab (`SimulatedHardware.cs`, `SimulatedHardwareTests.cs`) is verified by CI at `2deb995`. All of its states and mappings are labelled simulated. It now also models the Jaguar pickup switch and a duplicate-input fault.
+- The progress/cancellable library scan, synthetic-library benchmark harness and update recovery journal are verified by CI at `870d034` on Windows and Linux. MIDI qualification groundwork (`GhostMidiLab.cs`) is verified by CI at `2deb995` on Windows and Linux.
+- The unified Controller Center (new after `2deb995`) replaces Controller Setup: `ControllerCenter.cs` rules (health checks, pairing wizard, native-versus-legacy advice, mapping recommendations, Jaguar firmware guidance, repair plan with confirmation flags, duplicate-input detection, software latency estimate, saved profiles with simulated reconnect restore, XInput decoding), `WindowsControllerProbe` (read-only WMI/registry probe for both adapter IDs, driver, services, paired controller, legacy tools and MIDI devices), `XInputProbe` (live read of the mapper's virtual Xbox 360 controller), `ControllerRepairRunner`, `ControllerCenterTests` and `WindowsControllerProbeTests`, the new Controller Center WPF page and `controller-center` CLI command. Not yet built or checked by CI.
+- The remaining requested milestones—the loopback HTTP host, Backstage Ghost Performer UI, Windows/Linux capture adapters and a full physical MIDI input path—are not fully implemented.
 
 ## Verification boundary
 
-- The solution builds and the core and platform tests pass in CI on Windows and the core tests pass in CI on Ubuntu for `2deb995` [CONFIRMED]. The WPF screens themselves have not been checked by a person or a UI test, including the unified Controller Setup screen at 1080p/1440p and Windows display scaling.
+- The solution builds and the core and platform tests pass in CI on Windows and the core tests pass in CI on Ubuntu for `2deb995` [CONFIRMED]. The WPF screens themselves have not been checked by a person or a UI test, including the Controller Center at 1080p/1440p and Windows display scaling.
+- The Controller Center changes after `2deb995` (core rules, probes, WPF page, CLI, new tests) have not been compiled or run yet [UNVERIFIED].
 - No real chart or song asset is included in the repository. A live authorized chart install and Clone Hero scan have not been verified.
-- The Rock Band 4 Jaguar and Xbox Wireless Adapter are the requested hardware target. Physical pairing, guitar input, and Nektar Impact LX25+ behavior remain unverified.
+- The Rock Band 4 Jaguar and Xbox Wireless Adapter are the requested hardware target. Physical pairing, guitar input, firmware state, the XInput live path and Nektar Impact LX25+ behavior remain unverified.
 - Simulation must be clearly labelled as simulated; it cannot be used to claim physical compatibility.
 - The Velopack installed-app update, abrupt process kill and real v0.1.0 to v0.1.1 release path remain unverified; the update recovery journal logic is tested with synthetic files only.
 
@@ -29,11 +31,11 @@
 1. Verify and commit the experimental Ghost Performer core through CI before relying on it.
 2. Build the loopback local API host and contract tests with a simulated client.
 3. Add the Backstage Ghost Performer screen and keyboard/scale checks.
-4. Implement simulated controller and adapter states with deterministic tests.
+4. Build, test and fix the new Controller Center (rules, probes, WPF page, CLI, tests) in CI; do not claim it passed until CI runs on a commit that contains it.
 5. Keep large libraries responsive and measure synthetic-library behavior.
 6. Add safe app-update recovery and rollback tests.
-7. Unify controller setup while preserving Jaguar-specific guidance.
+7. Physically check the Jaguar, adapter, driver/service readout, pairing wizard, firmware guidance, XInput live test and Nektar LX25+ on the target PC; also check the Controller Center at 1080p/1440p and Windows scaling.
 8. Add Windows/Linux capture adapters, virtual MIDI end-to-end runs and physical hardware qualification; label the Nektar/Jaguar/game path unverified until tested.
-9. Commit and push the verified milestones to the existing repository. Publish a release only after the final release build and checks pass.
+9. Commit and push the verified milestones to the existing repository when authorized. Publish a release only after the final release build and checks pass.
 
 Issues #1–#9 and `ROADMAP.md` were reviewed as references for the existing foundation scope. CI results for `2deb995` are recorded above; physical checks, manual UI checks, live chart installs and releases remain unverified.
