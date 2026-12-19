@@ -318,7 +318,7 @@ UpdateService.CheckAsync() every 24h or on demand
 | `https://files.enchor.us/<md5>.sng`, `_novideo.sng`, `<albumArtMd5>.jpg` | Chart file, no-video chart, album art | None | Public URLs from API fields [CONFIRMED]. |
 | `https://www.enchor.us/chart/<md5>` | Chart page and preview (open in browser) | None | [CONFIRMED]. |
 | `https://rhythmverse.co/...` | Open search in browser | None | No documented API [CONFIRMED]. |
-| `https://api.github.com/repos/jkillagen42-cell/.../releases` | Backstage updates and release notes | None (public) | Unauthenticated rate limit 60/hour per IP; cache [CONFIRMED standard GitHub limit]. |
+| `https://api.github.com/repos/<owner>/<repository>/releases` | Backstage updates and release notes | None (public) | Unauthenticated rate limit 60/hour per IP; cache [CONFIRMED standard GitHub limit]. |
 | `https://github.com/clonehero-game/releases/releases/...` | Clone Hero official zip | None | About 906 MB; verify published SHA-1. |
 | `https://clonehero.net/...` | Links to EULA, releases, launcher | None | Open in browser. |
 | Windows PnP / SetupAPI | Adapter and device status | None for reads | No admin for status reads [ASSUMPTION Q]. |

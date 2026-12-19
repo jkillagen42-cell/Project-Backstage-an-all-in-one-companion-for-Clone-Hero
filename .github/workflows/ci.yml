@@ -1,0 +1,42 @@
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Restore
+        run: dotnet restore Backstage.sln
+      - name: Audit dependencies
+        run: dotnet list Backstage.sln package --vulnerable --include-transitive
+      - name: Build solution
+        run: dotnet build Backstage.sln --configuration Release --no-restore
+      - name: Run core tests
+        run: dotnet test tests/Backstage.Core.Tests/Backstage.Core.Tests.csproj --configuration Release --no-build --logger "console;verbosity=normal"
+      - name: Run Windows platform tests
+        run: dotnet test tests/Backstage.Platform.Tests/Backstage.Platform.Tests.csproj --configuration Release --no-build --logger "console;verbosity=normal"
+
+  core-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Restore portable core tests
+        run: dotnet restore tests/Backstage.Core.Tests/Backstage.Core.Tests.csproj
+      - name: Run portable core tests
+        run: dotnet test tests/Backstage.Core.Tests/Backstage.Core.Tests.csproj --configuration Release --logger "console;verbosity=normal"

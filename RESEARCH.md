@@ -5,28 +5,13 @@ Tags: **[CONFIRMED]** primary source or direct observation · **[REPORTED]** cre
 
 ---
 
-## 1. This PC: read-only audit
+## 1. Target hardware and verification boundary
 
-The check read device records, installed-programs entries, and Clone Hero data files. It changed nothing.
+The requested controller target is a Rock Band 4 Jaguar with the Xbox Wireless Adapter for Windows [REPORTED, user-selected]. No unique device identifiers, local profile details, or machine-specific inventory are retained in this document.
 
-| Check | Result | Tag |
-| --- | --- | --- |
-| Operating system | Windows 11 Pro, version 10.0.26300 | CONFIRMED (observed) |
-| Xbox Wireless Adapter | PnP record: FriendlyName "Xbox Wireless Adapter for Windows", InstanceId `USB\VID_045E&PID_02FE\425264`, class Net, status `Unknown` | CONFIRMED (observed) |
-| Meaning of status `Unknown` | The device is not active right now. It was unplugged, or idle and not enumerated at check time. | ASSUMPTION |
-| Clone Hero install | v1.0.0.4080-final at `C:\Program Files\Clone Hero\` | CONFIRMED (observed) |
-| Clone Hero user folder | `Documents\Clone Hero` with `Songs` (0 entries), `Custom`, `Logs`, `Screenshots`, `settings.ini` | CONFIRMED (observed) |
-| `settings.ini` | `[offsets] audio = 0`, `video = 0`; `[directories] path0` is empty; `[video] framerate = 480`; `[game] poll_rate = 960` | CONFIRMED (observed) |
-| Score and cache folder | `%USERPROFILE%\AppData\LocalLow\srylain Inc_\Clone Hero` with `songcache.bin`, `icons.json`, `Player.log` (dated 2026-03-04) | CONFIRMED (observed) |
-| ViGEmBus | Installed, version 1.22.0 | CONFIRMED (observed) |
-| vJoy | "vJoy Driver" and "vJoy Device" present | CONFIRMED (observed) |
-| RB4InstrumentMapper | No install found (searched user folder, Program Files, LocalAppData, `C:\Games`, uninstall entries, depth 4) | CONFIRMED (observed, limited search) |
-| Clone Hero Launcher | Not in uninstall entries | CONFIRMED (observed) |
-| Gamepad from the guitar | No guitar was connected during the check | CONFIRMED (observed) |
-
-Notes:
-- **The installed Clone Hero is old.** v1.0.0.4080 came out on 2022-11-29 [CONFIRMED]. It does not have the v1.1 native Xbox One instrument support.
-- The user's guitar is an "Xbox One wireless Rock Band 4 guitar". The two models that use the Xbox Wireless Adapter are the **Fender Stratocaster** and the **Fender Jaguar** [CONFIRMED, Harmonix support]. The Riffmaster uses its own dongle, so it is not the model in use here.
+- The adapter can be inspected read-only through Windows Plug and Play [PROPOSED; implementation is under test].
+- Adapter status, physical pairing, and Clone Hero input mapping remain **UNVERIFIED** until tested with the actual hardware.
+- Official Harmonix guidance identifies both the Fender Stratocaster and Fender Jaguar as Xbox Wireless Adapter models; the PDP Riffmaster uses its own dongle [CONFIRMED, Harmonix support].
 
 ---
 
@@ -40,7 +25,7 @@ Notes:
 - **Clone Hero v1.1 and later:** Xbox One instruments work natively. The official v1.1 release post (2026-04-30) says: "Xbox One instruments are now supported natively in Clone Hero, with no third-party software like RB4InstrumentMapper required. Compatible instruments include the Madcatz RB4 Stratocaster, RB4 Jaguar and the PDP Riffmaster." The PTB 4 devlog (2026-02-17) says the same [CONFIRMED, official Clone Hero site].
 - The Clone Hero wiki still describes the RB4InstrumentMapper path on some pages. Wiki pages can lag behind releases. For Backstage, the v1.1 release post is the deciding source [CONFIRMED vs. REPORTED conflict noted].
 
-**Result:** On this PC the best path is to update Clone Hero to v1.1.0.6169. Then RB4InstrumentMapper is not needed [PROPOSED, based on CONFIRMED release note].
+**Result:** The recommended path is to use Clone Hero v1.1 or newer, where supported Xbox One instruments work natively and RB4InstrumentMapper is not normally needed [PROPOSED, based on CONFIRMED release note].
 
 ### 2.2 The Xbox Wireless Adapter and its driver
 
@@ -50,7 +35,7 @@ Notes:
   1. Check Windows Update > Advanced options > Optional updates > Driver updates.
   2. In Device Manager, uninstall the adapter entry, unplug the adapter, restart, and plug it back in.
   3. Try another USB port (directly on the PC, not through an unpowered hub).
-- On this PC, Windows already has a record for the adapter with the correct hardware ID `VID_045E&PID_02FE`, and `ViGEmBus` + `vJoy` are installed. Status `Unknown` suggests it was not plugged in during the check [CONFIRMED observation, ASSUMPTION on cause].
+- Windows Plug and Play exposes the adapter hardware ID `VID_045E&PID_02FE`; Backstage's read-only probe must report only what the current device records show [PROPOSED].
 
 ### 2.3 Pairing (sync) steps
 
@@ -78,8 +63,8 @@ Model-specific facts:
 | Tool | What it does | Licence | Status |
 | --- | --- | --- | --- |
 | [RB4InstrumentMapper](https://github.com/TheNathannator/RB4InstrumentMapper) | Reads Xbox One instrument packets and makes a virtual controller (ViGEmBus or vJoy) for games such as Clone Hero | MIT | Active. Latest release v5.3.0 (2025-07-31). Last code push 2026-07-20. |
-| [ViGEmBus](https://github.com/ViGEm/ViGEmBus) | Virtual gamepad kernel driver used by RB4InstrumentMapper | BSD-3-Clause | Archived (last push 2023-11-02). Still used and already installed on this PC. |
-| vJoy | Alternative virtual joystick driver | See project | Installed on this PC. Requires manual device setup (16 buttons, 1 POV, X/Y/Z axes). |
+| [ViGEmBus](https://github.com/ViGEm/ViGEmBus) | Virtual gamepad kernel driver used by RB4InstrumentMapper | BSD-3-Clause | Archived (last push 2023-11-02); still used by the mapper. |
+| vJoy | Alternative virtual joystick driver | See project | Requires manual device setup (16 buttons, 1 POV, X/Y/Z axes). |
 | [PlasticBand](https://github.com/TheNathannator/PlasticBand) | Documentation of instrument packet formats | See repository | Research reference. |
 | Santroller | Open-source replacement firmware for guitar controllers | Open source | Not needed for a stock RB4 guitar. Clone Hero v1.1.0.6169 adds native support for "Santroller 2" devices. |
 | Clone Hero input viewer | Built-in live input view, ghost-input counter, hold durations | Part of Clone Hero | Added in v1.1. No extra software. |
@@ -104,7 +89,7 @@ A "connection wizard" can therefore show a live checklist: Adapter detected → 
 
 - The cheapest and most reliable test is **Clone Hero's own input viewer** (v1.1): it shows real-time input, input counts, ghost inputs and hold durations for guitar [CONFIRMED, v1.1 release post]. Backstage can guide the user to it and show what "good" looks like [PROPOSED].
 - A **built-in Backstage diagnostic** needs the guitar input stream. Options [EXPERIMENTAL]:
-  - **Option A — reuse RB4InstrumentMapper CLI.** Start `RB4InstrumentMapper.CLI.exe --mode vigem` as a child process, then read the virtual controller with XInput. Show live fret, strum, whammy, tilt, and button state in Backstage. Pros: reuses a maintained MIT tool; ViGEmBus is already installed on this PC. Cons: needs the mapper download, ViGEmBus/vJoy, and might conflict with Clone Hero v1.1 native reading (test needed).
+  - **Option A — reuse RB4InstrumentMapper CLI.** Start `RB4InstrumentMapper.CLI.exe --mode vigem` as a child process, then read the virtual controller with XInput. Show live fret, strum, whammy, tilt, and button state in Backstage. Pros: reuses a maintained MIT tool. Cons: needs the mapper and a compatible virtual-controller driver, and might conflict with Clone Hero v1.1 native reading (test needed).
   - **Option B — reuse RB4InstrumentMapper.Core** (MIT, .NET Framework 4.7.2) as a library in a Backstage helper. Pros: no child process. Cons: .NET Framework dependency; needs a .NET 8 build later.
   - **Option C — decode packets in Backstage.** Highest effort. Not recommended.
 - **Whammy and tilt:** these are analog axes. The diagnostic should show them as a moving bar and let the user confirm full travel [EXPERIMENTAL until tested with the guitar].
@@ -112,7 +97,7 @@ A "connection wizard" can therefore show a live checklist: Adapter detected → 
   - Backstage cannot measure true end-to-end latency (guitar → adapter → Windows → Clone Hero → display) with software only. No extra hardware will be required [CONFIRMED limitation].
   - Backstage can measure what it can see: time between input state changes in its own process, input jitter, and missed inputs during a timed strum test [EXPERIMENTAL].
   - Clone Hero has a calibration tool (Settings > Gameplay > Calibration), a "Get Hardware Latency" button, and audio/video offset settings [CONFIRMED, Clone Hero Wiki].
-  - On this PC, offsets are 0/0 [CONFIRMED].
+  - Offset values are stored in the `[offsets]` section of `settings.ini` [CONFIRMED, Clone Hero format documentation].
   - Backstage can offer a calibration helper that writes `[offsets] audio` and `video` in `settings.ini`. It must only do this when Clone Hero is closed, and must make a backup first [PROPOSED].
 
 ### 2.7 Common problems and repair options
@@ -151,7 +136,7 @@ No additional hardware is required for any part of the flow. RB4InstrumentMapper
 | Price / source | Free, closed source. No public game source code. | CONFIRMED |
 
 Release history context [CONFIRMED, clonehero.net]:
-- v1.0.0.4080 — 2022-11-29 (the build on this PC).
+- v1.0.0.4080 — 2022-11-29.
 - v1.1.0.6085 — 2026-05-01, "Leaderboards release": native Xbox One instruments, input viewer, simulated frames, song favourites, leaderboards, 6-fret keys, new launcher features.
 - Hotfixes: v1.1.0.6135 (2026-05-31), v1.1.0.6142 (2026-06-01), v1.1.0.6161 (2026-11-13), v1.1.0.6169 (2026-12-10).
 - The team says Clone Hero is now in long-term support (bug fixes only) while they work on a next game, StrikeLine [CONFIRMED, v1.1 release post].
@@ -198,7 +183,7 @@ The official **Clone Hero Launcher** [CONFIRMED features, v1.1 release post]:
   - Manual audio offset and video offset.
   - Per-song offset exists in the pause menu under Song Options.
 - **Profiles:** scores are stored per instrument; all profiles share the same score set [CONFIRMED, Clone Hero Wiki "How to Play"]. Multiple named profiles exist in the game.
-- **Simulated Frames:** v1.1 can process input as if the game ran at a higher frame rate (multiplier 1–8). The release post calls it a way to get lower input delay on weaker hardware. On a Ryzen 9 5950X with RTX 3060 Ti this is optional [CONFIRMED feature; performance on this PC not measured].
+- **Simulated Frames:** v1.1 can process input as if the game ran at a higher frame rate (multiplier 1–8). The release post calls it a way to get lower input delay on weaker hardware [CONFIRMED feature; performance depends on the user's system].
 
 ### 3.4 Song formats and folder structure
 
@@ -235,7 +220,7 @@ Rules:
 | Scores and song cache (scores, cache) | `%USERPROFILE%\AppData\LocalLow\srylain Inc_\Clone Hero` (`scoredata.bin`, `songcache.bin`) | CONFIRMED (wiki) |
 | Portable mode | `PlayerData` (songs, settings, profiles) and `GameData` (scores) inside the game folder | CONFIRMED |
 
-`settings.ini` sections observed on this PC [CONFIRMED]: `[teststuff]`, `[video]`, `[servers]`, `[custom]`, `[online]`, `[audio]`, `[offsets]` (`video`, `audio`), `[game]`, `[volume]`, `[directories]` (`path0`, ...), `[streamer]`.
+Common `settings.ini` sections include `[video]`, `[servers]`, `[custom]`, `[online]`, `[audio]`, `[offsets]`, `[game]`, `[volume]`, `[directories]`, and `[streamer]` [CONFIRMED, Clone Hero format documentation].
 - Extra song folders can be added in-game (Settings > General > Manage Song Paths, since v1.0) or by adding `path1=`, `path2=` under `[directories]` [CONFIRMED, Clone Hero Wiki].
 - **Rule for Backstage:** read `settings.ini` freely. Write it only with a backup, only when Clone Hero is closed, and only for keys Backstage owns or the user explicitly changed [PROPOSED].
 
@@ -408,7 +393,7 @@ Genres and years come from each chart's `song.ini`, so they are only as complete
 | --- | --- | --- | --- |
 | Q1 | Which exact RB4 guitar model is in use (Stratocaster, Jaguar)? | Phase 1 | Ask the user, or read the label. Affects firmware instructions and button layout. |
 | Q2 | Does Windows list the paired guitar as a PnP device with a stable ID? | Phase 3 | Pair the guitar, list PnP devices, compare before and after. |
-| Q3 | Does the adapter show `OK` status when plugged in on this PC? | Phase 1 | Plug in the adapter, run the read-only PnP check again. |
+| Q3 | Does the adapter show `OK` status when plugged into the target Windows system? | Phase 1 | Plug in the adapter, run the read-only PnP check again. |
 | Q4 | Does Clone Hero v1.1.0.6169 auto-map all guitar controls (frets, strum, whammy, tilt) on Windows 11 build 26300? | Phase 3 | Update to v1.1, pair, open the mapper, check each control. |
 | Q5 | Does `CloneHero-Win-x64.zip` extract cleanly to a user folder and run in portable mode? | Phase 1 | Download from official release, verify SHA-1, extract, run. |
 | Q6 | Does Clone Hero write `scorestats.json` per play in v1.1.0.6169? Where? What format? | Phase 4 | Play one song, inspect the data folder. |

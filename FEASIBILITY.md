@@ -8,7 +8,7 @@ Tags: **[CONFIRMED]** · **[REPORTED]** · **[ASSUMPTION]** · **[EXPERIMENTAL]*
 
 | Area | Feasibility | Main reason |
 | --- | --- | --- |
-| Detect adapter and driver state | **High** | Windows Plug and Play exposes the adapter (`VID_045E&PID_02FE`) to a normal read [CONFIRMED on this PC]. |
+| Detect adapter and driver state | **High** | Windows Plug and Play exposes hardware identifiers and status to a read-only probe [CONFIRMED platform interface; implementation under test]. |
 | Guitar connection wizard (guidance) | **High** | Steps are documented by Harmonix, RB4InstrumentMapper and the Clone Hero Wiki [CONFIRMED]. |
 | Guitar input diagnostics (live frets, strum, whammy, tilt) | **Medium** | Needs an input source: RB4InstrumentMapper (MIT) + virtual controller, or a later native reader. Works with Clone Hero v1.0 and v1.1 but untested beside v1.1 [EXPERIMENTAL]. |
 | Input latency measurement | **Low (true latency) / Medium (software jitter)** | True end-to-end latency needs hardware. Software can show jitter and guide Clone Hero's calibration [CONFIRMED limitation]. |
@@ -41,27 +41,25 @@ Tags: **[CONFIRMED]** · **[REPORTED]** · **[ASSUMPTION]** · **[EXPERIMENTAL]*
 
 ## 2. Hardware feasibility in detail
 
-### 2.1 The guitar setup on this PC
+### 2.1 Target guitar setup
 
 | Step | Status | Evidence |
 | --- | --- | --- |
-| Adapter is known to Windows | CONFIRMED | PnP record `USB\VID_045E&PID_02FE\425264` exists. |
-| Adapter currently active | NOT TRUE at check time | Status `Unknown`. Likely unplugged. Re-check in Phase 1. |
-| Driver OK | UNKNOWN | Check when the adapter is plugged in: status should be `OK`. |
-| Guitar pairs with adapter | UNTESTED | Needs physical access to the guitar. |
-| Guitar works in Clone Hero v1.1 | EXPECTED, UNTESTED | Official release post lists Mad Catz RB4 Stratocaster and RB4 Jaguar as natively supported. |
-| Guitar works in Clone Hero v1.0 | LIKELY with RB4InstrumentMapper | Old path needs RB4InstrumentMapper + ViGEmBus/vJoy. Both drivers are already on this PC; mapper is not installed. |
+| Requested guitar model | Jaguar [REPORTED by the user] | Jaguar-specific setup guidance is included; physical compatibility remains unverified. |
+| Adapter detected by Windows | UNVERIFIED | Backstage's read-only PnP probe is implemented but needs a Windows run with the adapter present. |
+| Driver status | UNVERIFIED | Must be checked in Windows Device Manager and through the probe. |
+| Guitar pairs with adapter | UNVERIFIED | Requires physical access to the guitar and adapter. |
+| Guitar works in Clone Hero v1.1+ | EXPECTED, UNTESTED | Official release post lists RB4 Jaguar as natively supported. |
+| Older Clone Hero path | EXPERIMENTAL | RB4InstrumentMapper may be required; driver installation is always manual and opt-in. |
 
-**Risk:** the guitar is used. Unknown faults may exist (worn strum, sticking frets, battery corrosion). Phase 1 should run a manual test with Clone Hero v1.1's controller mapper before Backstage promises diagnostics.
-
-**No extra hardware is needed** for the recommended path: the user already has the guitar and the adapter. RB4InstrumentMapper and Clone Hero are software only [CONFIRMED].
+**Risk:** hardware condition and native mapping cannot be established by simulation. Physical Jaguar, adapter, and input tests remain pending; Backstage must not claim compatibility until they pass.
 
 ### 2.2 Diagnostics architecture choices
 
 | Option | Needs | Pros | Cons | Recommendation |
 | --- | --- | --- | --- | --- |
 | A. Guide to Clone Hero v1.1 input viewer | Clone Hero v1.1 | Zero extra software, official, accurate | Not inside Backstage; no auto pass/fail | Ship first (v0.2) |
-| B. RB4InstrumentMapper CLI + virtual pad | Mapper (MIT), ViGEmBus or vJoy, admin install once | Live state inside Backstage; works for v1.0 and v1.1 | Conflict with v1.1 native input is untested; one more process; kernel driver already present here | Prototype in Phase 3 |
+| B. RB4InstrumentMapper CLI + virtual pad | Mapper (MIT), ViGEmBus or vJoy, manual driver install if needed | Live state inside Backstage; supports legacy mapping | Conflict with v1.1 native input is untested; one more process; may require a kernel driver | Prototype in Phase 3 |
 | C. RB4InstrumentMapper.Core as library | .NET Framework 4.7.2, ViGEmBus/vJoy | No child process | Framework dependency; release cadence depends on upstream | Fallback if B is awkward |
 | D. Own packet decoder | Reverse-engineered protocol docs | Full control | High effort and risk; duplicates a maintained MIT tool | Not planned |
 
@@ -78,7 +76,7 @@ Tags: **[CONFIRMED]** · **[REPORTED]** · **[ASSUMPTION]** · **[EXPERIMENTAL]*
 - **Update options** [PROPOSED]:
   1. **Official launcher route:** let the official launcher manage game installs (it supports multiple versions and updates). Backstage detects the installed game and links to it. Lowest risk.
   2. **Backstage-managed portable install:** download the new official zip, verify, extract to a new versioned folder, and switch the "current" pointer after a successful launch check. Keeps the old version until the user removes it. No in-place overwrite of a running game. Uses extra disk space (about 1 GB per kept version).
-  3. **Typical install:** updating `C:\Program Files\Clone Hero` needs administrator rights. Backstage should avoid this and let the official installer or launcher handle it [ASSUMPTION: needs elevation; not tested].
+  3. **Typical install:** a protected game folder may need administrator rights to modify. Backstage should avoid writing there and let the official installer or launcher handle it [ASSUMPTION; not tested].
 - **"In-place update" for Backstage itself** is solved by Velopack delta updates from GitHub Releases [CONFIRMED, Velopack docs]. For Clone Hero, "in-place" is not offered by the publisher; Backstage must not claim otherwise.
 
 ### 3.2 Song rescan
@@ -162,7 +160,7 @@ These are rough guesses, not promises [ASSUMPTION]:
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
 | Chorus Encore API changes or goes down | Discovery stops working | Versioned API; cache; offline library; link-out fallback; clear errors. |
-| Clone Hero native RB4 support behaves differently on this PC | Guitar wizard gives wrong guidance | Test on the real PC in Phase 1/3 before promising auto-detection; keep the RB4InstrumentMapper path as fallback. |
+| Clone Hero native RB4 support behaves differently on the target hardware | Guitar wizard gives wrong guidance | Test on the actual Jaguar and adapter before promising auto-detection; keep guidance and the optional legacy path distinct. |
 | Performance data not readable | Stats features drop | Verify `scorestats.json` first; keep stats optional; do not ship a memory reader. |
 | Pirated or paid charts leak into the experience | Legal and reputational harm | Only official/adult-reviewed sources; no extraction from commercial games; no YouTube rippers; respect RhythmVerse GCC policy. |
 | Malicious archive in community packs | Code execution or disk fill | Safe extraction rules in SECURITY.md; prefer `.sng`; size and file-count limits. |
@@ -176,7 +174,7 @@ These are rough guesses, not promises [ASSUMPTION]:
 
 1. Plug in the adapter; confirm PnP status `OK`; list devices before and after guitar sync (Q2, Q3).
 2. Update to Clone Hero v1.1.0.6169 officially; pair the guitar; open the controller mapper; test every control and note the default bindings (Q4).
-3. Download `CloneHero-Win-x64.zip` from the official release; verify SHA-1; extract to `C:\Games\Clone Hero`; test portable mode (Q5).
+3. Download `CloneHero-Win-x64.zip` from the official release; verify SHA-1; extract to a user-writable folder; test portable mode (Q5).
 4. Send one Chorus Encore `/search` and one `/search/advanced` request with `source: "api"`; verify filters and response shape (Q8).
 5. Install one `.sng` from Chorus Encore into the `Songs` folder; run Scan Songs; play the song (validates the core install flow).
 6. Play one song; look for `scorestats.json` and inspect it (Q6).

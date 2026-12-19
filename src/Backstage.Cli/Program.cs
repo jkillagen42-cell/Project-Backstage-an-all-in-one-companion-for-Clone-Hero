@@ -1,0 +1,336 @@
+using System.Reflection;
+using System.Text;
+using Backstage.Core;
+using Backstage.Platform;
+
+namespace Backstage.Cli;
+
+public static class Program
+{
+    public static async Task<int> Main(string[] args)
+    {
+        Console.OutputEncoding = Encoding.UTF8;
+        var argsList = args.ToList();
+        string cmd = argsList.Count > 0 ? argsList[0].ToLowerInvariant() : "help";
+        var rest = argsList.Skip(1).ToList();
+
+        try
+        {
+            return cmd switch
+            {
+                "detect" => Detect(),
+                "diagnostics" => Diagnostics(),
+                "search" => await SearchAsync(rest),
+                "install" => await InstallAsync(rest),
+                "library" => Library(),
+                "backup-settings" => BackupSettings(),
+                "update-check" => await UpdateCheckAsync(rest),
+                "update" => await UpdateAsync(rest),
+                "rollback" => await RollbackAsync(rest),
+                "version" => Version(),
+                _ => Help(cmd),
+            };
+        }
+        catch (ChorusException ex)
+        {
+            Console.Error.WriteLine($"ERROR ({ex.Kind}): {ex.Message}");
+            return 1;
+        }
+        catch (DownloadException ex)
+        {
+            Console.Error.WriteLine($"ERROR ({ex.Kind}): {ex.Message}");
+            return 1;
+        }
+        catch (Exception ex) when (ex is InvalidDataException or FileNotFoundException or IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine("ERROR: " + ex.Message);
+            return 1;
+        }
+    }
+
+    private static int Help(string cmd)
+    {
+        if (cmd == "help") { PrintHelp(); return 0; }
+        Console.Error.WriteLine($"Unknown command: {cmd}");
+        PrintHelp();
+        return 2;
+    }
+
+    private static void PrintHelp()
+    {
+        Console.WriteLine("""
+            Backstage CLI - headless tools for Project Backstage
+
+            Usage:
+              Backstage.Cli detect                                    Find Clone Hero, its version and data folders
+              Backstage.Cli diagnostics                               Show health checks (Clone Hero, adapter, library)
+              Backstage.Cli search <text> [--page N] [--per-page N]   Search Chorus Encore (one general search)
+              Backstage.Cli install <md5> [--no-video] [--force] [--songs <dir>]
+                                                                      Download and install a chart
+              Backstage.Cli library                                   Scan the Songs folder and list installed charts
+              Backstage.Cli backup-settings                           Back up Clone Hero settings.ini (zip)
+              Backstage.Cli update-check [--channel X]                Check GitHub Releases for a Backstage update
+              Backstage.Cli update                                    Download the newest Backstage update and restart
+              Backstage.Cli rollback [--to X.Y.Z]                     Roll back the installed Backstage to an older release
+              Backstage.Cli version                                   Print the Backstage version
+
+            Exit codes: 0 success, 1 error, 2 usage.
+            """);
+    }
+
+    private static BackstageConfig LoadConfig() => new SettingsStore(BackstagePaths.ConfigFile).Load();
+
+    private static CloneHeroInstall? FindInstall(BackstageConfig cfg, string? songsOverride)
+    {
+        var install = GameLocator.Detect(cfg.CloneHeroExePath);
+        if (install is null) return null;
+        var songs = !string.IsNullOrWhiteSpace(songsOverride) ? songsOverride : cfg.SongsFolderOverride;
+        if (string.IsNullOrWhiteSpace(songs)) return install;
+        return new CloneHeroInstall
+        {
+            ExePath = install.ExePath, GameDir = install.GameDir, Version = install.Version, VersionSource = install.VersionSource,
+            IsPortable = install.IsPortable, DataDir = install.DataDir, SongsDir = songs!, ExtraSongPaths = install.ExtraSongPaths,
+            SettingsIniPath = install.SettingsIniPath, ScoreDir = install.ScoreDir,
+        };
+    }
+
+    private static int Detect()
+    {
+        var cfg = LoadConfig();
+        var all = GameLocator.DetectAll(cfg.CloneHeroExePath);
+        if (all.Count == 0)
+        {
+            Console.WriteLine("Clone Hero not found.");
+            Console.WriteLine(@"Searched: registry uninstall entries, C:\Games, Program Files, %LOCALAPPDATA%\Programs.");
+            Console.WriteLine("Next step: install Clone Hero from https://clonehero.net or pick its folder in Backstage Settings.");
+            return 0;
+        }
+        var best = all[0];
+        Console.WriteLine($"Best install: {best.ExePath}");
+        Console.WriteLine($"  Version: {best.Version} (source: {best.VersionSource})");
+        Console.WriteLine($"  Mode: {best.Mode}");
+        Console.WriteLine($"  Data folder: {best.DataDir}");
+        Console.WriteLine($"  Songs folder: {best.SongsDir}");
+        Console.WriteLine($"  settings.ini: {best.SettingsIniPath} ({(File.Exists(best.SettingsIniPath) ? "exists" : "missing")})");
+        Console.WriteLine($"  Extra song paths: {(best.ExtraSongPaths.Count == 0 ? "(none)" : string.Join("; ", best.ExtraSongPaths))}");
+        Console.WriteLine($"  Score folder: {best.ScoreDir}");
+        Console.WriteLine($"  Native guitar support (v1.1+): {(best.MeetsNativeGuitarGate ? "yes" : "no - update Clone Hero")}");
+        if (all.Count > 1)
+        {
+            Console.WriteLine("Other installs found:");
+            foreach (var i in all.Skip(1)) Console.WriteLine($"  {i.ExePath} (v{i.Version}, {i.Mode})");
+        }
+        return 0;
+    }
+
+    private static int Diagnostics()
+    {
+        var cfg = LoadConfig();
+        var install = FindInstall(cfg, null);
+        var adapter = WindowsDeviceProbe.CheckAdapter();
+        int songs = 0;
+        if (install is not null && Directory.Exists(install.SongsDir))
+        {
+            try { songs = LibraryScanner.Scan(install.SongsDir).Songs.Count; } catch { }
+        }
+        var checks = DiagnosticsRules.Evaluate(install, adapter, songs);
+        Console.WriteLine("Backstage diagnostics");
+        Console.WriteLine($"  Adapter device check: {adapter.State} - {adapter.Message}");
+        foreach (var c in checks)
+            Console.WriteLine($"  [{c.Status,-10}] {c.Name}: {c.Detail}");
+        return 0;
+    }
+
+    private static async Task<int> SearchAsync(List<string> rest)
+    {
+        string? text = null; int page = 1; int perPage = 10;
+        for (int i = 0; i < rest.Count; i++)
+        {
+            switch (rest[i])
+            {
+                case "--page" when i + 1 < rest.Count: page = int.Parse(rest[++i]); break;
+                case "--per-page" when i + 1 < rest.Count: perPage = int.Parse(rest[++i]); break;
+                default: text = text is null ? rest[i] : text + " " + rest[i]; break;
+            }
+        }
+        using var client = new ChorusClient();
+        var res = await client.SearchAsync(text ?? "*", page, perPage);
+        Console.WriteLine($"Found {res.Found} of {res.OutOf} charts (page {res.Page}, {res.SearchTimeMs:0} ms) for \"{(string.IsNullOrWhiteSpace(text) ? "*" : text)}\"");
+        foreach (var c in res.Data)
+        {
+            var len = c.SongLengthMs is { } ms ? TimeSpan.FromMilliseconds(ms).ToString(@"m\:ss") : "?:??";
+            Console.WriteLine($"  {c.DisplayName} - {c.DisplayArtist} | album: {c.Album ?? "-"} | genre: {c.Genre ?? "-"} | year: {c.Year ?? "-"} | charter: {c.DisplayCharter} | {len} | guitar {Diff(c.DiffGuitar)} | issues: {(c.HasIssues ? "yes" : "no")}");
+            Console.WriteLine($"      md5 {c.Md5 ?? "-"}  page https://www.enchor.us/chart/{c.Md5}");
+        }
+        return 0;
+    }
+
+    private static string Diff(int? d) => d switch { null => "?", < 0 => "none", _ => d.ToString()! };
+
+    private static async Task<int> InstallAsync(List<string> rest)
+    {
+        string? md5 = null; bool noVideo = false; bool force = false; string? songsOverride = null;
+        for (int i = 0; i < rest.Count; i++)
+        {
+            switch (rest[i])
+            {
+                case "--no-video": noVideo = true; break;
+                case "--force": force = true; break;
+                case "--songs" when i + 1 < rest.Count: songsOverride = rest[++i]; break;
+                default: md5 ??= rest[i]; break;
+            }
+        }
+        if (string.IsNullOrWhiteSpace(md5)) { Console.Error.WriteLine("Usage: install <md5> [--no-video] [--force] [--songs <dir>]"); return 2; }
+        md5 = md5.Trim().ToLowerInvariant();
+        if (md5.Length != 32 || !md5.All(c => Uri.IsHexDigit(c))) { Console.Error.WriteLine("md5 must be 32 hex characters."); return 2; }
+
+        var cfg = LoadConfig();
+        var install = FindInstall(cfg, songsOverride);
+        if (install is null) { Console.Error.WriteLine("Clone Hero not found. Use --songs <dir> or install Clone Hero first."); return 1; }
+        var songs = install.SongsDir;
+        Directory.CreateDirectory(songs);
+
+        using var store = LibraryStore.Open(BackstagePaths.DatabaseFile);
+        var existing = store.FindByMd5(md5);
+        if (existing is not null && !force && File.Exists(existing.FullPath))
+        {
+            Console.WriteLine($"Already installed: {existing.FileName} (md5 {md5}). Use --force to download again.");
+            return 0;
+        }
+
+        // Look up chart metadata for a clear file name. One rate-limited request.
+        ChartResult? meta = null;
+        try
+        {
+            using var client = new ChorusClient();
+            var res = await client.SearchAdvancedAsync(new Dictionary<string, object?>
+            {
+                ["hash"] = md5,
+            }, 1, 1);
+            meta = res.Data.FirstOrDefault(c => string.Equals(c.Md5, md5, StringComparison.OrdinalIgnoreCase)) ?? res.Data.FirstOrDefault();
+        }
+        catch (ChorusException ex)
+        {
+            Console.WriteLine($"Note: metadata lookup failed ({ex.Kind}: {ex.Message}). Continuing with md5 as file name.");
+        }
+
+        var url = meta?.GetSngUrl(noVideo) ?? (noVideo ? $"https://files.enchor.us/{md5}_novideo.sng" : $"https://files.enchor.us/{md5}.sng");
+        var jobDir = Path.Combine(BackstagePaths.DownloadsDir, md5);
+        var tempFile = Path.Combine(jobDir, md5 + ".sng");
+        Directory.CreateDirectory(jobDir);
+
+        Console.WriteLine($"Downloading {url} ...");
+        var dl = new SafeDownloader();
+        long lastReport = 0;
+        DownloadResult result;
+        try
+        {
+            result = await dl.DownloadAsync(url, tempFile, new DownloadOptions { RecordedSha256 = existing?.Sha256 },
+                new Progress<long>(b => { if (b - lastReport >= 1_000_000) { lastReport = b; Console.WriteLine($"  {b / 1024.0 / 1024.0:0.0} MB"); } }));
+        }
+        catch (DownloadException ex)
+        {
+            Console.Error.WriteLine($"ERROR ({ex.Kind}): {ex.Message}");
+            return 1;
+        }
+
+        InstallResult installed;
+        try
+        {
+            installed = ChartInstaller.InstallFile(tempFile, songs, artist: meta?.Artist, title: meta?.Name, md5: md5, hashStatus: result.HashStatus, overwriteSameMd5: force, store: store);
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(tempFile)) File.Delete(tempFile);
+                if (Directory.Exists(jobDir) && !Directory.EnumerateFileSystemEntries(jobDir).Any()) Directory.Delete(jobDir);
+            }
+            catch { }
+        }
+
+        if (result.RecordedHashMismatch) Console.WriteLine("WARNING: the downloaded file differs from the hash recorded on the earlier download.");
+
+        store.UpsertInstalled(new InstalledChart
+        {
+            FileName = installed.FileName, FullPath = installed.FullPath, Md5 = md5,
+            Name = installed.Metadata.Name, Artist = installed.Metadata.Artist, Album = installed.Metadata.Album,
+            Genre = installed.Metadata.Genre, Year = installed.Metadata.Year, Charter = installed.Metadata.Charter,
+            SongLengthMs = installed.Metadata.SongLengthMs, SizeBytes = result.Bytes, Sha256 = result.Sha256, InstalledAt = DateTimeOffset.Now,
+        });
+
+        Console.WriteLine($"Installed: {installed.FullPath}");
+        Console.WriteLine($"  {installed.Metadata.Name} - {installed.Metadata.Artist} (charter: {installed.Metadata.Charter ?? "?"})");
+        Console.WriteLine($"  Size: {result.Bytes:N0} bytes");
+        Console.WriteLine($"  SHA-256: {result.Sha256} ({result.HashStatus})");
+        Console.WriteLine("  Next: start Clone Hero and run Settings > General > Scan Songs.");
+        return 0;
+    }
+
+    private static int Library()
+    {
+        var cfg = LoadConfig();
+        var install = FindInstall(cfg, null);
+        if (install is null) { Console.Error.WriteLine("Clone Hero not found."); return 1; }
+        var result = LibraryScanner.Scan(install.SongsDir);
+        Console.WriteLine($"Library: {install.SongsDir}");
+        Console.WriteLine($"  {result.Songs.Count} song(s), {result.Problems.Count} problem(s)");
+        foreach (var s in result.Songs)
+            Console.WriteLine($"  [{(s.IsFile ? ".sng" : "folder")}] {s.Name ?? "?"} - {s.Artist ?? "?"} | charter: {s.Charter ?? "?"}{(s.Problem is null ? "" : " | PROBLEM: " + s.Problem)}");
+        if (result.Problems.Count > 0)
+        {
+            Console.WriteLine("Problems:");
+            foreach (var p in result.Problems) Console.WriteLine($"  {p.Folder}: {p.Problem}");
+        }
+        return 0;
+    }
+
+    private static int BackupSettings()
+    {
+        var cfg = LoadConfig();
+        var install = FindInstall(cfg, null);
+        if (install is null) { Console.Error.WriteLine("Clone Hero not found."); return 1; }
+        using var store = LibraryStore.Open(BackstagePaths.DatabaseFile);
+        var r = SettingsBackup.Backup(install, BackstagePaths.SettingsBackupsDir, store, "cli backup");
+        Console.WriteLine($"Settings backed up: {r.ZipPath}");
+        Console.WriteLine($"  SHA-256: {r.Sha256}");
+        return 0;
+    }
+
+    private static async Task<int> UpdateCheckAsync(List<string> rest)
+    {
+        string? channel = null;
+        for (int i = 0; i < rest.Count - 1; i++) if (rest[i] == "--channel") channel = rest[i + 1];
+        var svc = new VelopackUpdateService();
+        var r = await svc.CheckAsync(channel);
+        Console.WriteLine($"Current: {r.CurrentVersion ?? "(not installed)"}");
+        Console.WriteLine(r.Message);
+        if (r.TargetVersion is not null) Console.WriteLine($"Target: {r.TargetVersion} ({r.FileName})");
+        return 0;
+    }
+
+    private static async Task<int> UpdateAsync(List<string> _)
+    {
+        var svc = new VelopackUpdateService();
+        var r = await svc.DownloadAndRestartAsync(p => Console.WriteLine($"  {p}%"));
+        Console.WriteLine(r.Message);
+        return r.Applied ? 0 : 1;
+    }
+
+    private static async Task<int> RollbackAsync(List<string> rest)
+    {
+        string? to = null;
+        for (int i = 0; i < rest.Count - 1; i++) if (rest[i] == "--to") to = rest[i + 1];
+        var svc = new VelopackUpdateService();
+        var r = await svc.RollbackAsync(to, p => Console.WriteLine($"  {p}%"));
+        Console.WriteLine(r.Message);
+        return r.Applied ? 0 : 1;
+    }
+
+    private static int Version()
+    {
+        var v = Assembly.GetExecutingAssembly().GetName().Version;
+        Console.WriteLine($"Project Backstage {v?.ToString(3) ?? "0.0.0"}");
+        return 0;
+    }
+}

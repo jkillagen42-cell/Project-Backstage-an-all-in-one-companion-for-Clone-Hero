@@ -74,7 +74,7 @@ Deliverables:
 Exit criteria:
 - Facts and assumptions are clearly separated.
 - Hardware, Clone Hero and song sources are documented with sources.
-- A recommended setup path for this PC exists.
+- A recommended setup path for the target controller and game exists.
 - No application code is written in this phase.
 
 Status notes:

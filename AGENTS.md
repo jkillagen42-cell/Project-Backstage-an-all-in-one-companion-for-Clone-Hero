@@ -4,10 +4,11 @@ Read this file before you change anything in this repository.
 
 ## 1. Current state
 
-- **Phase 0 is the current phase: research and planning only.**
-- The repository holds documents. There is no application code, build system or test suite yet.
-- The project is Windows 11 first, free, local-first and open source (GPL-3.0-or-later).
-- Do not start Phase 1 code until the stack decision (D1 in `ARCHITECTURE.md`) and the Phase 1 experiments in `FEASIBILITY.md` §9 are confirmed by the maintainer.
+- Phase 1 implementation is underway against the six user-requested milestones; the first-song flow is still in progress.
+- .NET 8, WPF, SQLite and Velopack drafts exist under `src/` with tests under `tests/` [EXPERIMENTAL]. They have not been built or test-run in this workspace.
+- Physical Jaguar, Xbox Wireless Adapter and MIDI-controller checks remain unverified; never imply hardware compatibility without a test result.
+- The product remains Windows 11 first, free, local-first and open source (GPL-3.0-or-later).
+- The previous Phase 0-only gate is superseded by the user's explicit request to continue implementation. Follow the six milestones in order and keep unsupported behavior clearly unverified.
 
 ## 2. Hard rules
 
@@ -28,7 +29,7 @@ Read this file before you change anything in this repository.
 ## 3. Repository layout
 
 ```text
-README.md          overview and short path for the current PC
+README.md          project overview and first-song setup path
 RESEARCH.md        verified findings, sources, open questions
 BRAINSTORMING.md   ideas, priorities, UX
 FEASIBILITY.md     feasibility, risks, experiments
@@ -40,7 +41,7 @@ AGENTS.md          this file
 LICENSE            GPL-3.0
 ```
 
-Future code (Phase 1+) is planned under `src/` and `tests/` as described in `ARCHITECTURE.md` §3.
+Application code is drafted under `src/`; core and Windows-platform tests are under `tests/`. CI configuration is in `.github/workflows/ci.yml` and has not yet been run.
 
 ## 4. How to make a change
 
@@ -63,16 +64,16 @@ Future code (Phase 1+) is planned under `src/` and `tests/` as described in `ARC
 
 ## 6. Known constraints of this workspace
 
-- Git remote: `origin` → `https://github.com/jkillagen42-cell/Project-Backstage-an-all-in-one-companion-for-Clone-Hero.git` (branch `main`).
-- On 2026-12-19 the connected `gh` account (`CharlesFinnley`) pushed `main` and created 5 milestones and 26 issues. Before that, dry-run pushes to the empty repository returned HTTP 403. Check access and branch state before promising a push.
-- Terminal on this PC is Git Bash on Windows. Use POSIX commands and forward-slash paths.
-- Read-only hardware checks: PowerShell `Get-PnpDevice` filter for `Xbox|Wireless Adapter|Rock Band|ViGEm|vJoy`. Do not change devices, pair hardware, or install software without the user's request.
+- Use the maintainer-selected existing origin and branch; do not create another repository or change visibility.
+- This workspace has no local shell/build runner. Do not claim source was built or tested unless CI or another execution result proves it.
+- Commit, push, publish issues or releases only when the maintainer authorizes them. Publish a release only after its build and verification checks pass.
+- Physical hardware checks are pending. Do not change devices, pair hardware or install software without the user's request.
 
 ## 7. Open questions to check before coding
 
 See `RESEARCH.md` §6 (Q1–Q11) and `FEASIBILITY.md` §9. The highest-value ones for Phase 1:
 - Q3: adapter status when plugged in.
-- Q4: Clone Hero v1.1 native guitar mapping on this PC.
+- Q4: Clone Hero v1.1 native guitar mapping on the target Jaguar and adapter.
 - Q5: official zip extraction to a user folder and portable run.
 - Q6: `scorestats.json` existence and format.
 - Q7: song rescan options.

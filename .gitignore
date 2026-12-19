@@ -1,5 +1,6 @@
-# Local tooling (Freebuff workspace)
+# Local tooling and workspace metadata
 .freebuff/
+.freemilk/
 
 # Future code (Phase 1+)
 node_modules/

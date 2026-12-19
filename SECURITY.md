@@ -36,7 +36,7 @@ Tags: **[CONFIRMED]** · **[REPORTED]** · **[ASSUMPTION]** · **[EXPERIMENTAL]*
 
 ## 3. Safe archive extraction
 
-Only needed for `.zip`, `.7z` and `.rar` community packs (later phase). `.sng` files are installed as single files without extraction [PROPOSED].
+Only needed for `.zip`, `.7z` and `.rar` community packs (later phase). `.sng` files are validated as containers and installed as single files without extraction [EXPERIMENTAL; not yet built or test-run]. The payload is not unpacked or scanned for malware.
 
 Rules, applied to every archive entry before writing anything:
 
@@ -61,6 +61,7 @@ Rules, applied to every archive entry before writing anything:
   - preserve all other lines and sections byte-for-byte where possible;
   - verify by re-reading after writing; restore the backup on mismatch.
 - `scoredata.bin`, `songcache.bin`, game files and game logs: read-only [PROPOSED].
+- Draft settings restore validates the archive manifest and SHA-256, caps `settings.ini` at 16 MiB, refuses to run while Clone Hero is active, backs up current settings, atomically replaces and re-reads only `settings.ini` [EXPERIMENTAL; tests added but not run]. Profiles and score files are not part of restore.
 - Library repairs: backup first, preview changes, act only on user confirmation [PROPOSED].
 - Library backup: zip of the index export, playlists, favourites, settings copies and a manifest with SHA-256 of each song file if a full backup is chosen.
 - Backstage's own config and database are plain local files; no secrets are stored (there are no accounts or API keys) [PROPOSED].
@@ -73,7 +74,7 @@ Backstage needs no admin rights in its normal flow [PROPOSED]. Cases where admin
 
 | Case | Rule |
 | --- | --- |
-| Installing ViGEmBus or vJoy (legacy mapper / experimental diagnostics) | Backstage does not install them. It shows what they are, links to official releases, and asks the user to install manually. Both are already installed on this PC [CONFIRMED]. |
+| Installing ViGEmBus or vJoy (legacy mapper / experimental diagnostics) | Backstage does not install them. It shows what they are, links to official releases, and asks the user to install manually. |
 | Updating a Typical Clone Hero install in `C:\Program Files\Clone Hero` | Backstage does not write there. It guides the user to the official launcher/installer or offers a user-folder portable install. |
 | Code signing | Not required to run; see §8. |
 
@@ -124,8 +125,8 @@ Alternative if the project decides never to reuse GPL code: MIT. Do not mix GPL 
 | Clone Hero | Proprietary freeware, EULA (last updated 2021-02-04) | Not bundled, not modified. Downloaded by the user from official sources, or located on the PC. Launched as a separate process. | EULA forbids redistribution, modification, reverse engineering. [CONFIRMED] |
 | Official Clone Hero Launcher | Closed source; no public repository found | Optional: download by user and run; or link to it. | Do not bundle. [CONFIRMED as of 2026-12-19] |
 | RB4InstrumentMapper | MIT | Optional helper for legacy Clone Hero v1.0 and experimental diagnostics; may reference Core as a library. | MIT is GPL-compatible. Latest v5.3.0 (2025-07-31). [CONFIRMED] |
-| ViGEmBus | BSD-3-Clause | Not bundled. User-installed driver if needed. | Archived (2023); already installed on this PC. [CONFIRMED] |
-| vJoy | Open source (check repository licence before bundling) | Not bundled. Optional alternative driver. | Already installed on this PC. [CONFIRMED presence] |
+| ViGEmBus | BSD-3-Clause | Not bundled. User-installed driver if needed. | Archived (2023). [CONFIRMED] |
+| vJoy | Open source (check repository licence before bundling) | Not bundled. Optional alternative driver. | Licence must be checked before any redistribution. |
 | Velopack | MIT | Installer and in-place updates. | Supports GitHub Releases and delta updates. [CONFIRMED] |
 | SharpCompress | MIT | Archive extraction (later). | [CONFIRMED] |
 | scan-chart (npm) | MIT (npm metadata); repository has no licence file | Possible reference/port for chart validation (later). | Confirm with the author before copying code. [CONFIRMED npm licence] |

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <RootNamespace>Backstage.Cli</RootNamespace>
+    <AssemblyName>Backstage.Cli</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Backstage.Core\Backstage.Core.csproj" />
+    <ProjectReference Include="..\Backstage.Platform\Backstage.Platform.csproj" />
+  </ItemGroup>
+</Project>

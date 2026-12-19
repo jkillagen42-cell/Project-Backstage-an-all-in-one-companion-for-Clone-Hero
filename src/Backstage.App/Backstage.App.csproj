@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>Backstage.App</RootNamespace>
+    <AssemblyName>Backstage.App</AssemblyName>
+    <StartupObject>Backstage.App.Program</StartupObject>
+    <ApplicationIcon Condition="Exists('..\..\Assets\backstage.ico')">..\..\Assets\backstage.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Velopack" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Backstage.Core\Backstage.Core.csproj" />
+    <ProjectReference Include="..\Backstage.Platform\Backstage.Platform.csproj" />
+  </ItemGroup>
+</Project>
