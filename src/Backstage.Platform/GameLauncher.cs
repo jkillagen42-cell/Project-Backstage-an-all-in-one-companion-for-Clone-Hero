@@ -25,10 +25,14 @@ public static class GameLauncher
 public sealed record SettingsBackupResult(string ZipPath, string Sha256, DateTimeOffset CreatedAt);
 public sealed record SettingsRestoreResult(string BackupZipPath, string SettingsIniPath, string Sha256, SettingsBackupResult? SafetyBackup);
 
-/// <summary>Dated backup and verified restore of Clone Hero settings only.</summary>
+/// <summary>Dated backup of Clone Hero settings, local profile data, and scoredata; restore is limited to settings.ini.</summary>
 public static class SettingsBackup
 {
     private const long MaxSettingsBytes = 16L * 1024 * 1024;
+    private static readonly HashSet<string> ExcludedDataDirectories = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Songs", "Custom", "Logs", "Screenshots", "Cache",
+    };
 
     public static SettingsBackupResult Backup(CloneHeroInstall install, string backupsDir, LibraryStore? store = null, string? note = null)
     {
@@ -37,42 +41,42 @@ public static class SettingsBackup
 
         Directory.CreateDirectory(backupsDir);
         var now = DateTimeOffset.Now;
-        var name = $"{now:yyyyMMdd-HHmmss}-settings.zip";
+        var name = $"{now:yyyyMMdd-HHmmss}-clone-hero-data.zip";
         var zipPath = Path.Combine(backupsDir, name);
         int n = 2;
-        while (File.Exists(zipPath)) zipPath = Path.Combine(backupsDir, $"{now:yyyyMMdd-HHmmss}-settings-{n++}.zip");
+        while (File.Exists(zipPath)) zipPath = Path.Combine(backupsDir, $"{now:yyyyMMdd-HHmmss}-clone-hero-data-{n++}.zip");
 
         var temp = zipPath + ".tmp-" + Guid.NewGuid().ToString("N");
         try
         {
             using (var zip = ZipFile.Open(temp, ZipArchiveMode.Create))
             {
-                var settingsEntry = zip.CreateEntry("settings.ini");
-                string settingsSha256;
-                using (var source = File.OpenRead(install.SettingsIniPath))
-                using (var settingsStream = settingsEntry.Open())
-                using (var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256))
+                var archivedFiles = new List<(string Path, string Sha256)>();
+                var settingsSha256 = AddBackupEntry(zip, install.SettingsIniPath, "settings.ini");
+                archivedFiles.Add(("settings.ini", settingsSha256));
+
+                foreach (var (sourcePath, entryName) in EnumerateDataFiles(install.DataDir, install.SettingsIniPath))
+                    archivedFiles.Add((entryName, AddBackupEntry(zip, sourcePath, entryName)));
+
+                if (install.ScoreDir is { Length: > 0 } scoreDir)
                 {
-                    var buffer = new byte[81920];
-                    int read;
-                    while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
-                    {
-                        hash.AppendData(buffer, 0, read);
-                        settingsStream.Write(buffer, 0, read);
-                    }
-                    settingsSha256 = Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
+                    var scoreData = Path.Combine(scoreDir, "scoredata.bin");
+                    if (File.Exists(scoreData))
+                        archivedFiles.Add(("scores/scoredata.bin", AddBackupEntry(zip, scoreData, "scores/scoredata.bin")));
                 }
-                var schema = Path.Combine(install.DataDir, "settings_schema.json");
-                if (File.Exists(schema)) zip.CreateEntryFromFile(schema, "settings_schema.json");
+
                 var manifest = zip.CreateEntry("backup.json");
                 using (var w = new StreamWriter(manifest.Open()))
                 {
-                    w.WriteLine("{");
-                    w.WriteLine($"  \"createdAt\": \"{now:o}\",");
-                    w.WriteLine($"  \"settingsPath\": {System.Text.Json.JsonSerializer.Serialize(install.SettingsIniPath)},");
-                    w.WriteLine($"  \"gameVersion\": {System.Text.Json.JsonSerializer.Serialize(install.Version)},");
-                    w.WriteLine($"  \"settingsSha256\": \"{settingsSha256}\"");
-                    w.WriteLine("}");
+                    var manifestData = new
+                    {
+                        createdAt = now,
+                        settingsPath = install.SettingsIniPath,
+                        gameVersion = install.Version,
+                        settingsSha256,
+                        files = archivedFiles.Select(f => new { path = f.Path, sha256 = f.Sha256 }).ToArray(),
+                    };
+                    w.Write(System.Text.Json.JsonSerializer.Serialize(manifestData, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
                 }
             }
             File.Move(temp, zipPath);
@@ -84,6 +88,54 @@ public static class SettingsBackup
         var sha = Hashing.Sha256File(zipPath);
         store?.AddSettingsBackup(zipPath, now, install.SettingsIniPath, note);
         return new SettingsBackupResult(zipPath, sha, now);
+    }
+
+    private static string AddBackupEntry(ZipArchive zip, string sourcePath, string entryName)
+    {
+        var entry = zip.CreateEntry(entryName, CompressionLevel.Fastest);
+        using var source = File.OpenRead(sourcePath);
+        using var target = entry.Open();
+        using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+        var buffer = new byte[81920];
+        int read;
+        while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            hash.AppendData(buffer, 0, read);
+            target.Write(buffer, 0, read);
+        }
+        return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
+    }
+
+    private static IEnumerable<(string SourcePath, string EntryName)> EnumerateDataFiles(string dataDir, string settingsIniPath)
+    {
+        var root = Path.GetFullPath(dataDir);
+        if (!Directory.Exists(root)) yield break;
+        var settingsPath = Path.GetFullPath(settingsIniPath);
+        var pending = new Stack<string>();
+        pending.Push(root);
+        while (pending.Count > 0)
+        {
+            var folder = pending.Pop();
+            foreach (var path in Directory.EnumerateFileSystemEntries(folder))
+            {
+                var attributes = File.GetAttributes(path);
+                if ((attributes & FileAttributes.ReparsePoint) != 0) continue;
+                if ((attributes & FileAttributes.Directory) != 0)
+                {
+                    if (!ExcludedDataDirectories.Contains(Path.GetFileName(path))) pending.Push(path);
+                    continue;
+                }
+
+                var fullPath = Path.GetFullPath(path);
+                if (string.Equals(fullPath, settingsPath, StringComparison.OrdinalIgnoreCase)) continue;
+                var relativePath = Path.GetRelativePath(root, fullPath);
+                if (Path.IsPathRooted(relativePath) || relativePath == ".."
+                    || relativePath.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+                    || relativePath.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal))
+                    throw new InvalidDataException("A Clone Hero data file resolves outside its data folder.");
+                yield return (fullPath, "data/" + relativePath.Replace('\\', '/').Replace(Path.DirectorySeparatorChar, '/'));
+            }
+        }
     }
 
     public static SettingsRestoreResult Restore(

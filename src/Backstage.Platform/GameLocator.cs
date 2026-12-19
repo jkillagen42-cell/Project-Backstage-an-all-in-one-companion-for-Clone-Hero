@@ -200,9 +200,11 @@ public static class GameLocator
             }
             catch { }
         }
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var localAppDataParent = Path.GetDirectoryName(localAppData.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) ?? localAppData;
         var scoreDir = isPortable
             ? Path.Combine(gameDir, "GameData")
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData).Replace("Local", "LocalLow"), @"srylain Inc_", "Clone Hero");
+            : Path.Combine(localAppDataParent, "LocalLow", @"srylain Inc_", "Clone Hero");
 
         return new CloneHeroInstall
         {

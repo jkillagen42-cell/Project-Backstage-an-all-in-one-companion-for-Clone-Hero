@@ -580,7 +580,7 @@ public sealed partial class MainViewModel : ObservableObject
 
 public sealed record CheckRow(string Status, string Name, string Detail);
 
-public sealed class ResultRow : ObservableObject
+public sealed partial class ResultRow : ObservableObject
 {
     public ResultRow(ChartResult chart) { Chart = chart; }
     public ChartResult Chart { get; }

@@ -59,14 +59,16 @@ public sealed class SettingsBackupTests
         var backups = Path.Combine(root, "settings-backups");
         var restorePoint = SettingsBackup.Backup(install, backups);
         File.WriteAllText(install.SettingsIniPath!, changed);
+        File.WriteAllText(Path.Combine(install.DataDir, "profile.dat"), "profile changed after backup");
+        File.WriteAllText(Path.Combine(install.ScoreDir!, "scoredata.bin"), "scores changed after backup");
 
         var result = SettingsBackup.Restore(install, restorePoint.ZipPath, backups, isGameRunning: _ => false);
 
         Assert.Equal(original, File.ReadAllText(install.SettingsIniPath!));
         Assert.NotNull(result.SafetyBackup);
         Assert.Equal(changed, ReadSettingsFromZip(result.SafetyBackup!.ZipPath));
-        Assert.Equal("profile sentinel", File.ReadAllText(Path.Combine(install.DataDir, "profile.dat")));
-        Assert.Equal("score sentinel", File.ReadAllText(Path.Combine(install.ScoreDir!, "scoredata.bin")));
+        Assert.Equal("profile changed after backup", File.ReadAllText(Path.Combine(install.DataDir, "profile.dat")));
+        Assert.Equal("scores changed after backup", File.ReadAllText(Path.Combine(install.ScoreDir!, "scoredata.bin")));
         Assert.Equal(64, result.Sha256.Length);
     }
 
@@ -109,6 +111,60 @@ public sealed class SettingsBackupTests
             install, invalidBackup, backups, isGameRunning: _ => false));
         Assert.Equal("keep current", File.ReadAllText(install.SettingsIniPath!));
         Assert.Single(Directory.GetFiles(backups, "*.zip"));
+    }
+
+    [Fact]
+    public void Backup_contains_profile_and_score_files_but_excludes_songs_and_transient_data()
+    {
+        var root = NewDir();
+        var install = CreateInstall(root, "settings data");
+        foreach (var directory in new[] { "Songs", "Custom", "Logs", "Screenshots", "Cache" })
+        {
+            var folder = Path.Combine(install.DataDir, directory, "nested");
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, "ignored.txt"), directory);
+        }
+        var backup = SettingsBackup.Backup(install, Path.Combine(root, "backups"));
+
+        using var zip = ZipFile.OpenRead(backup.ZipPath);
+        var names = zip.Entries.Select(entry => entry.FullName).ToHashSet(StringComparer.Ordinal);
+        Assert.Contains("settings.ini", names);
+        Assert.Contains("data/profile.dat", names);
+        Assert.Contains("scores/scoredata.bin", names);
+        Assert.Contains("backup.json", names);
+        Assert.DoesNotContain(names, name => new[] { "Songs", "Custom", "Logs", "Screenshots", "Cache" }
+            .Any(excluded => name.Contains("/" + excluded + "/", StringComparison.OrdinalIgnoreCase)));
+
+        using var document = JsonDocument.Parse(zip.GetEntry("backup.json")!.Open());
+        var checksums = document.RootElement.GetProperty("files").EnumerateArray()
+            .ToDictionary(file => file.GetProperty("path").GetString()!, file => file.GetProperty("sha256").GetString()!);
+        foreach (var path in new[] { "settings.ini", "data/profile.dat", "scores/scoredata.bin" })
+        {
+            using var input = zip.GetEntry(path)!.Open();
+            using var content = new MemoryStream();
+            input.CopyTo(content);
+            var expected = Convert.ToHexString(SHA256.HashData(content.ToArray())).ToLowerInvariant();
+            Assert.Equal(expected, checksums[path]);
+        }
+    }
+
+    [Fact]
+    public void Restore_only_changes_the_selected_installation()
+    {
+        var root = NewDir();
+        var first = CreateInstall(Path.Combine(root, "first"), "first settings");
+        var second = CreateInstall(Path.Combine(root, "second"), "second settings");
+        var backups = Path.Combine(root, "backups");
+        var backup = SettingsBackup.Backup(first, backups);
+        File.WriteAllText(first.SettingsIniPath!, "changed first settings");
+        File.WriteAllText(second.SettingsIniPath!, "keep second settings");
+        File.WriteAllText(Path.Combine(second.DataDir, "profile.dat"), "keep second profile");
+
+        SettingsBackup.Restore(first, backup.ZipPath, backups, isGameRunning: _ => false);
+
+        Assert.Equal("first settings", File.ReadAllText(first.SettingsIniPath!));
+        Assert.Equal("keep second settings", File.ReadAllText(second.SettingsIniPath!));
+        Assert.Equal("keep second profile", File.ReadAllText(Path.Combine(second.DataDir, "profile.dat")));
     }
 
     [Fact]

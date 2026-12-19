@@ -131,6 +131,6 @@ public sealed class VelopackUpdateService
     private sealed class NullLogger : Velopack.Logging.IVelopackLogger
     {
         public static readonly NullLogger Instance = new();
-        public void Log(Velopack.Logging.VelopackLogLevel logLevel, string message, Exception? exception = null) { }
+        public void Log(Velopack.Logging.VelopackLogLevel logLevel, string? message, Exception? exception = null) { }
     }
 }

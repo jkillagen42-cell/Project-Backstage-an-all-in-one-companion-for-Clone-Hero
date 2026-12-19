@@ -22,6 +22,11 @@ public class SafeDownloaderTests
         }
     }
 
+    private sealed class InlineProgress<T>(Action<T> report) : IProgress<T>
+    {
+        public void Report(T value) => report(value);
+    }
+
     private static string Sha256(byte[] data) => Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant();
 
     private static string NewDir()
@@ -229,6 +234,42 @@ public class SafeDownloaderTests
         var dl = new SafeDownloader(new HttpClient(new SeqHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(new byte[10]) })));
         var ex = await Assert.ThrowsAsync<DownloadException>(() => dl.DownloadAsync("https://files.enchor.us/a.sng", target, new DownloadOptions(), null, cts.Token));
         Assert.Equal(DownloadErrorKind.Cancelled, ex.Kind);
+        Assert.False(File.Exists(target));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(dir));
+    }
+
+    [Fact]
+    public async Task Cancellation_during_streaming_removes_the_partial_file()
+    {
+        var dir = NewDir();
+        var target = Path.Combine(dir, "a.sng");
+        using var cts = new CancellationTokenSource();
+        var data = new byte[200_000];
+        var dl = new SafeDownloader(new HttpClient(new SeqHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new ByteArrayContent(data),
+        })));
+        var progress = new InlineProgress<long>(_ => cts.Cancel());
+
+        var ex = await Assert.ThrowsAsync<DownloadException>(() => dl.DownloadAsync(
+            "https://files.enchor.us/a.sng", target, new DownloadOptions(), progress, cts.Token));
+
+        Assert.Equal(DownloadErrorKind.Cancelled, ex.Kind);
+        Assert.False(File.Exists(target));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(dir));
+    }
+
+    [Fact]
+    public async Task Network_failure_is_reported_without_leaving_a_partial_file()
+    {
+        var dir = NewDir();
+        var target = Path.Combine(dir, "a.sng");
+        var dl = new SafeDownloader(new HttpClient(new SeqHandler(_ => throw new HttpRequestException("offline"))));
+
+        var ex = await Assert.ThrowsAsync<DownloadException>(() => dl.DownloadAsync(
+            "https://files.enchor.us/a.sng", target, new DownloadOptions()));
+
+        Assert.Equal(DownloadErrorKind.Network, ex.Kind);
         Assert.False(File.Exists(target));
         Assert.Empty(Directory.EnumerateFileSystemEntries(dir));
     }

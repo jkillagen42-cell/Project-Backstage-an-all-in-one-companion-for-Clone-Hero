@@ -29,7 +29,7 @@ public class IniTests
         var before = Sample.Split("\r\n");
         var after = updated.Split("\r\n");
         Assert.Equal(before.Length, after.Length);
-        Assert.Single(before.Zip(after).Where(p => p.First != p.Second));
+        Assert.Single(before.Zip(after), p => p.First != p.Second);
     }
 
     [Fact]
