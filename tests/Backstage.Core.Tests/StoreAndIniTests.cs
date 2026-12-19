@@ -170,10 +170,11 @@ public class InstallerAndScannerTests
     public void CleanupTemp_removes_leftover_temp_files()
     {
         var songs = NewDir();
-        File.WriteAllText(Path.Combine(songs, ".x.sng" + ChartInstaller.TempExtension), "half");
+        var temp = Path.Combine(songs, ".x.sng" + ChartInstaller.TempExtension + "-0123456789abcdef0123456789abcdef");
+        File.WriteAllText(temp, "half");
         File.WriteAllText(Path.Combine(songs, "keep.sng"), "full");
         ChartInstaller.CleanupTemp(songs);
-        Assert.False(File.Exists(Path.Combine(songs, ".x.sng" + ChartInstaller.TempExtension)));
+        Assert.False(File.Exists(temp));
         Assert.True(File.Exists(Path.Combine(songs, "keep.sng")));
     }
 

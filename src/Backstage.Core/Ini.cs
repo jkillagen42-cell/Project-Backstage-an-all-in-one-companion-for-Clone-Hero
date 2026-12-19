@@ -55,9 +55,9 @@ public static class Ini
     /// </summary>
     public static string SetValue(string text, string section, string key, string value)
     {
-        var newline = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
-        var endsWithNewline = text.EndsWith('\n');
-        var lines = SplitLines(text).ToList();
+        var lines = SplitLinesWithEndings(text);
+        var newline = lines.Select(line => line.Ending).FirstOrDefault(ending => ending.Length > 0) ?? "\n";
+        var endsWithNewline = text.EndsWith('\n') || text.EndsWith('\r');
 
         bool sectionFound = false;
         int sectionStart = -1;
@@ -66,7 +66,7 @@ public static class Ini
         string? currentSection = null;
         for (int i = 0; i < lines.Count; i++)
         {
-            var line = lines[i].Trim();
+            var line = lines[i].Text.Trim();
             if (line.Length == 0 || line.StartsWith(';') || line.StartsWith('#')) continue;
             if (line.StartsWith('[') && line.EndsWith(']'))
             {
@@ -89,25 +89,50 @@ public static class Ini
 
         if (replaceIndex >= 0)
         {
-            lines[replaceIndex] = $"{key} = {value}";
+            lines[replaceIndex] = lines[replaceIndex] with { Text = $"{key} = {value}" };
         }
         else if (sectionFound)
         {
             // Insert at the end of the section, before trailing blank lines.
             int insertAt = sectionEnd;
-            while (insertAt > sectionStart + 1 && string.IsNullOrWhiteSpace(lines[insertAt - 1])) insertAt--;
-            lines.Insert(insertAt, $"{key} = {value}");
+            while (insertAt > sectionStart + 1 && string.IsNullOrWhiteSpace(lines[insertAt - 1].Text)) insertAt--;
+            if (insertAt > 0 && lines[insertAt - 1].Ending.Length == 0)
+                lines[insertAt - 1] = lines[insertAt - 1] with { Ending = newline };
+            var ending = insertAt < lines.Count || endsWithNewline ? newline : "";
+            lines.Insert(insertAt, new IniLine($"{key} = {value}", ending));
         }
         else
         {
-            if (lines.Count > 0 && !string.IsNullOrWhiteSpace(lines[^1])) lines.Add("");
-            lines.Add($"[{section}]");
-            lines.Add($"{key} = {value}");
+            if (lines.Count > 0)
+            {
+                if (lines[^1].Ending.Length == 0)
+                    lines[^1] = lines[^1] with { Ending = newline };
+                if (!endsWithNewline && !string.IsNullOrWhiteSpace(lines[^1].Text))
+                    lines.Add(new IniLine("", newline));
+            }
+            lines.Add(new IniLine($"[{section}]", newline));
+            lines.Add(new IniLine($"{key} = {value}", endsWithNewline ? newline : ""));
         }
 
-        var result = string.Join(newline, lines);
-        if (endsWithNewline) result += newline;
-        return result;
+        return string.Concat(lines.Select(line => line.Text + line.Ending));
+    }
+
+    private readonly record struct IniLine(string Text, string Ending);
+
+    private static List<IniLine> SplitLinesWithEndings(string text)
+    {
+        var lines = new List<IniLine>();
+        int start = 0;
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (text[i] is not ('\r' or '\n')) continue;
+            var ending = text[i] == '\r' && i + 1 < text.Length && text[i + 1] == '\n' ? "\r\n" : text[i].ToString();
+            lines.Add(new IniLine(text[start..i], ending));
+            if (ending.Length == 2) i++;
+            start = i + 1;
+        }
+        if (start < text.Length) lines.Add(new IniLine(text[start..], ""));
+        return lines;
     }
 
     private static string[] SplitLines(string text)

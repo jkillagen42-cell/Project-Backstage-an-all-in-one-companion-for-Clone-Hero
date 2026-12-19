@@ -185,6 +185,7 @@ public sealed partial class MainViewModel : ObservableObject
         Checks.Clear();
         foreach (var c in DiagnosticsRules.Evaluate(_install, _adapter, 0))
             Checks.Add(new CheckRow(c.Status, c.Name, c.Detail));
+        if (SelectedSection == "Settings") RefreshSettingsBackups();
     }
 
     [RelayCommand]
@@ -524,10 +525,11 @@ public sealed partial class MainViewModel : ObservableObject
     {
         SettingsBackups.Clear();
         SelectedSettingsBackup = null;
+        if (_install?.SettingsIniPath is not { Length: > 0 } settingsPath) return;
         try
         {
             using var store = LibraryStore.Open(BackstagePaths.DatabaseFile);
-            foreach (var backup in store.GetSettingsBackups())
+            foreach (var backup in store.GetSettingsBackups().Where(b => SamePath(b.SourcePath, settingsPath)))
                 SettingsBackups.Add(new SettingsBackupRow(backup.Path, backup.CreatedAt, backup.Note));
         }
         catch (Exception ex)

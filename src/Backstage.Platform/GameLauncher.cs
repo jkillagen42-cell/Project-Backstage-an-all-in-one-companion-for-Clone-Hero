@@ -152,7 +152,7 @@ public static class SettingsBackup
             throw new InvalidOperationException("Close Clone Hero before restoring settings.ini.");
 
         var settingsPath = Path.GetFullPath(install.SettingsIniPath);
-        var restoredBytes = ReadSettingsFromBackup(backupZipPath);
+        var restoredBytes = ReadSettingsFromBackup(backupZipPath, settingsPath);
         var restoredHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(restoredBytes)).ToLowerInvariant();
         var settingsDir = Path.GetDirectoryName(settingsPath)
             ?? throw new InvalidOperationException("The settings.ini path has no parent folder.");
@@ -179,7 +179,7 @@ public static class SettingsBackup
             {
                 if (safetyBackup is not null)
                 {
-                    var previousBytes = ReadSettingsFromBackup(safetyBackup.ZipPath);
+                    var previousBytes = ReadSettingsFromBackup(safetyBackup.ZipPath, settingsPath);
                     RestoreBytes(settingsPath, previousBytes);
                 }
                 else if (File.Exists(settingsPath))
@@ -197,7 +197,7 @@ public static class SettingsBackup
         }
     }
 
-    private static byte[] ReadSettingsFromBackup(string backupZipPath)
+    private static byte[] ReadSettingsFromBackup(string backupZipPath, string expectedSettingsPath)
     {
         if (!File.Exists(backupZipPath)) throw new FileNotFoundException("The selected settings backup was not found.", backupZipPath);
         using var zip = ZipFile.OpenRead(backupZipPath);
@@ -216,7 +216,27 @@ public static class SettingsBackup
         using (var manifestStream = manifestEntries[0].Open())
         using (var document = System.Text.Json.JsonDocument.Parse(manifestStream))
         {
-            if (!document.RootElement.TryGetProperty("settingsSha256", out var hashElement)
+            var manifest = document.RootElement;
+            if (!manifest.TryGetProperty("settingsPath", out var sourcePathElement)
+                || sourcePathElement.ValueKind != System.Text.Json.JsonValueKind.String
+                || string.IsNullOrWhiteSpace(sourcePathElement.GetString()))
+                throw new InvalidDataException("The backup manifest does not identify its source Clone Hero installation.");
+
+            string sourceSettingsPath;
+            try
+            {
+                sourceSettingsPath = Path.GetFullPath(sourcePathElement.GetString()!);
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                throw new InvalidDataException("The backup manifest contains an invalid settings.ini path.", ex);
+            }
+
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            if (!string.Equals(sourceSettingsPath, Path.GetFullPath(expectedSettingsPath), comparison))
+                throw new InvalidDataException("This backup belongs to a different Clone Hero installation.");
+
+            if (!manifest.TryGetProperty("settingsSha256", out var hashElement)
                 || hashElement.ValueKind != System.Text.Json.JsonValueKind.String)
                 throw new InvalidDataException("The backup manifest has no settings.ini checksum.");
             expectedHash = hashElement.GetString() ?? "";

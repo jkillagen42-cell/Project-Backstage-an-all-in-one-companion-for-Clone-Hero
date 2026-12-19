@@ -168,6 +168,24 @@ public sealed class SettingsBackupTests
     }
 
     [Fact]
+    public void Restore_rejects_a_backup_from_another_install_without_changing_either_install()
+    {
+        var root = NewDir();
+        var source = CreateInstall(Path.Combine(root, "source"), "source settings");
+        var target = CreateInstall(Path.Combine(root, "target"), "target settings");
+        var backups = Path.Combine(root, "backups");
+        var backup = SettingsBackup.Backup(source, backups);
+
+        var error = Assert.Throws<InvalidDataException>(() => SettingsBackup.Restore(
+            target, backup.ZipPath, backups, isGameRunning: _ => false));
+
+        Assert.Contains("different Clone Hero installation", error.Message);
+        Assert.Equal("source settings", File.ReadAllText(source.SettingsIniPath!));
+        Assert.Equal("target settings", File.ReadAllText(target.SettingsIniPath!));
+        Assert.Single(Directory.GetFiles(backups, "*.zip"));
+    }
+
+    [Fact]
     public void Backup_manifest_contains_a_sha256_for_settings_ini()
     {
         var root = NewDir();
