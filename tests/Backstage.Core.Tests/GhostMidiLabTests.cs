@@ -110,7 +110,7 @@ public class GhostMidiLabTests
         Assert.Contains(five.Mappings, m => m.Source == GhostMidiKeys.ForMessage(MidiMessageKind.NoteOn, 0, 60)
             && m.Action == PerformanceAction.Fret1);
         Assert.DoesNotContain(five.Mappings, m => m.Action == PerformanceAction.Fret6);
-        Assert.Contains(five.Name, "assumed");
+        Assert.Contains("assumed", five.Name);
 
         var six = MidiProfileTemplates.SixFret();
         Assert.Empty(MidiProfileCodec.Validate(six));
