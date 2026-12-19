@@ -147,15 +147,13 @@ public static class AudioRoutePlanner
         var summedPeak = playing.Sum(c => Math.Max(0, c.PeakLevel));
         var clipping = summedPeak > clippingThreshold;
 
-        var note = active is null
-            ? "No audio is playing to this output."
-            : duplicate
-                ? $"Muted other playing apps so {active.Owner} keeps this output; the preview does not claim device-level mixing."
-                : feedback
-                    ? $"Only {active.Owner} plays to this output, but loopback capture of the same output is active. Mute the captured monitor or use another output."
-                    : clipping
-                        ? $"Summed peak is {summedPeak:0.00}; one playing app may clip above {clippingThreshold:0.00}."
-                        : $"{active.Owner} owns playback on this output.";
+        var notes = new List<string>();
+        if (active is null) notes.Add("No audio is playing to this output.");
+        else if (duplicate) notes.Add($"Muted other playing apps so {active.Owner} keeps this output; the preview does not claim device-level mixing.");
+        else notes.Add($"{active.Owner} owns playback on this output.");
+        if (feedback) notes.Add($"Loopback capture of this output is active; mute the captured monitor or use another output.");
+        if (clipping) notes.Add($"Summed peak is {summedPeak:0.00}; playback may clip above {clippingThreshold:0.00}.");
+        var note = string.Join(" ", notes);
 
         return new AudioRouteDecision(
             outputDeviceId,

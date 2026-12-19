@@ -19,7 +19,7 @@ public class GhostPerformanceClockTests
         Assert.True(clock.Anchor(1000, SyncSource.AudioCorrelation, 0.9, now));
         now = 100;
         var fresh = clock.Get();
-        Assert.Equal(1100, fresh.PositionMs, 3);
+        Assert.Equal(1100.0, fresh.PositionMs, 3);
         Assert.Equal(SyncQuality.High, fresh.Quality);
         Assert.Equal(SyncSource.AudioCorrelation, fresh.Source);
         Assert.False(fresh.IsFallback);
@@ -45,7 +45,7 @@ public class GhostPerformanceClockTests
         Assert.Equal(SyncSource.MetadataOnly, estimate.Source);
         Assert.Equal(SyncQuality.Low, estimate.Quality);
         Assert.True(estimate.Confidence <= 0.2);
-        Assert.Equal(5000, estimate.PositionMs, 3);
+        Assert.Equal(5000.0, estimate.PositionMs, 3);
         Assert.Contains("manual tap", estimate.Note);
     }
 
@@ -57,14 +57,14 @@ public class GhostPerformanceClockTests
         Assert.True(clock.ApplyManualCorrection(2000, 0));
         var estimate = clock.Get(50);
         Assert.Equal(SyncSource.ManualTap, estimate.Source);
-        Assert.Equal(120, estimate.OffsetMs, 3);
-        Assert.Equal(2170, estimate.PositionMs, 3);
+        Assert.Equal(120.0, estimate.OffsetMs, 3);
+        Assert.Equal(2170.0, estimate.PositionMs, 3);
         Assert.Contains("Manual tap", estimate.Note);
 
         clock.SetUserOffset(999999);
         Assert.Equal(GhostPerformanceClock.MaxUserOffsetMs, clock.UserOffsetMs);
         clock.SetUserOffset(double.NaN);
-        Assert.Equal(0, clock.UserOffsetMs);
+        Assert.Equal(0.0, clock.UserOffsetMs);
     }
 
     [Fact]
@@ -156,7 +156,7 @@ public class GhostMidiTests
         Assert.Empty(engine.Process(new MidiEvent("nano", 2, MidiMessageKind.NoteOn, 0, 60, 100)));
         var released = Assert.Single(engine.Process(new MidiEvent("nano", 3, MidiMessageKind.NoteOff, 0, 60, 0)));
         Assert.False(released.Pressed);
-        Assert.Equal(0, released.Value);
+        Assert.Equal(0.0, released.Value);
         Assert.Empty(engine.Process(new MidiEvent("nano", 4, MidiMessageKind.NoteOff, 0, 60, 0)));
     }
 
@@ -184,7 +184,8 @@ public class GhostMidiTests
         Assert.Empty(engine.Process(new MidiEvent("nano", 4, MidiMessageKind.ControlChange, 0, 7, 5)));
         var mid = Assert.Single(engine.Process(new MidiEvent("nano", 5, MidiMessageKind.ControlChange, 0, 7, 64)));
         Assert.InRange(mid.Value, 0.7, 0.8);
-        Assert.Equal(0, Assert.Single(engine.Process(new MidiEvent("nano", 6, MidiMessageKind.ControlChange, 0, 8, 127))).Value, 3);
+        Assert.Equal(1.0, Assert.Single(engine.Process(new MidiEvent("nano", 6, MidiMessageKind.ControlChange, 0, 8, 0))).Value, 3);
+        Assert.Equal(0.0, Assert.Single(engine.Process(new MidiEvent("nano", 7, MidiMessageKind.ControlChange, 0, 8, 127))).Value, 3);
     }
 
     [Fact]

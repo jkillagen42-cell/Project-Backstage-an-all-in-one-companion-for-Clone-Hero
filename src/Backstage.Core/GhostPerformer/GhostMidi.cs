@@ -254,6 +254,7 @@ public sealed class MidiPerformanceEngine
     private readonly Dictionary<string, int> _activeBank = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _profileByDevice = new(StringComparer.Ordinal);
     private readonly HashSet<string> _activeNotes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, MidiActionEvent> _pressed = new(StringComparer.Ordinal);
     private readonly Dictionary<string, double> _lastContinuous = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _lastTimestamp = new(StringComparer.Ordinal);
 
@@ -336,7 +337,7 @@ public sealed class MidiPerformanceEngine
         {
             var wasActive = _activeNotes.Remove(activeKey);
             if (!wasActive) return events;
-            EmitReleases(events, message.DeviceId, device.IsVirtual, profile, bank, source, message.TimestampTicks);
+            EmitReleases(events, message.DeviceId, source, message.TimestampTicks);
             return events;
         }
 
@@ -361,16 +362,15 @@ public sealed class MidiPerformanceEngine
     public IReadOnlyList<MidiActionEvent> Disconnect(string deviceId)
     {
         var events = new List<MidiActionEvent>();
-        var device = _devices.Find(deviceId);
-        var profile = device is null ? null : ResolveProfile(device);
-        var bank = ActiveBank(deviceId);
         var prefix = deviceId + "|";
         var timestamp = _lastTimestamp.TryGetValue(deviceId, out var last) ? last : 0;
 
-        if (profile is not null)
+        foreach (var key in _pressed.Where(p => p.Value.DeviceId == deviceId).Select(p => p.Key).ToList())
         {
-            foreach (var key in _activeNotes.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).ToList())
-                EmitReleases(events, deviceId, device?.IsVirtual ?? false, profile, bank, key[prefix.Length..], timestamp);
+            var pressed = _pressed[key];
+            _pressed.Remove(key);
+            events.Add(new MidiActionEvent(pressed.DeviceId, pressed.Action, pressed.Domain, 0, false, false,
+                pressed.Source, timestamp, pressed.IsVirtual));
         }
         _activeNotes.RemoveWhere(k => k.StartsWith(prefix, StringComparison.Ordinal));
         foreach (var key in _lastContinuous.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).ToList())
@@ -432,16 +432,23 @@ public sealed class MidiPerformanceEngine
             if (!ModifierHeld(message.DeviceId, mapping.ModifierSource)) continue;
             if (message.Kind == MidiMessageKind.NoteOn && message.Data2 < Math.Clamp(mapping.VelocityThreshold, 0, 127)) continue;
             var value = Scale(raw, mapping);
-            events.Add(new MidiActionEvent(message.DeviceId, mapping.Action, mapping.Domain, value, value > 0.0001,
-                false, source, message.TimestampTicks, device.IsVirtual));
+            if (value <= 0.0001) continue;
+            var pressed = new MidiActionEvent(message.DeviceId, mapping.Action, mapping.Domain, value, true,
+                false, source, message.TimestampTicks, device.IsVirtual);
+            _pressed[PressKey(message.DeviceId, source, mapping.Action, mapping.Domain)] = pressed;
+            events.Add(pressed);
         }
         foreach (var macro in profile.Macros)
         {
             if (macro.Bank != bank || !string.Equals(macro.Source, source, StringComparison.Ordinal)) continue;
             if (!ModifierHeld(message.DeviceId, macro.ModifierSource)) continue;
             foreach (var action in macro.Actions)
-                events.Add(new MidiActionEvent(message.DeviceId, action, ControlDomain.LivePerformance, 1, true,
-                    false, source, message.TimestampTicks, device.IsVirtual));
+            {
+                var pressed = new MidiActionEvent(message.DeviceId, action, ControlDomain.LivePerformance, 1, true,
+                    false, source, message.TimestampTicks, device.IsVirtual);
+                _pressed[PressKey(message.DeviceId, source, action, ControlDomain.LivePerformance)] = pressed;
+                events.Add(pressed);
+            }
         }
     }
 
@@ -454,28 +461,32 @@ public sealed class MidiPerformanceEngine
             if (!ModifierHeld(message.DeviceId, mapping.ModifierSource)) continue;
             var value = Scale(raw, mapping);
             var key = message.DeviceId + "|" + source + "|" + mapping.Action + "|" + mapping.Domain;
-            if (_lastContinuous.TryGetValue(key, out var last) && Math.Abs(last - value) < 0.0001) continue;
+            var last = _lastContinuous.TryGetValue(key, out var recorded) ? recorded : 0;
+            if (Math.Abs(last - value) < 0.0001) continue;
             _lastContinuous[key] = value;
             events.Add(new MidiActionEvent(message.DeviceId, mapping.Action, mapping.Domain, value, value > 0.0001,
                 true, source, message.TimestampTicks, device.IsVirtual));
         }
     }
 
-    private void EmitReleases(List<MidiActionEvent> events, string deviceId, bool isVirtual, MidiProfile profile,
-        int bank, string source, long timestamp)
+    private void EmitReleases(List<MidiActionEvent> events, string deviceId, string source, long timestamp)
     {
-        foreach (var mapping in profile.Mappings)
+        var keys = _pressed
+            .Where(p => string.Equals(p.Value.DeviceId, deviceId, StringComparison.Ordinal)
+                && string.Equals(p.Value.Source, source, StringComparison.Ordinal))
+            .Select(p => p.Key)
+            .ToList();
+        foreach (var key in keys)
         {
-            if (mapping.Bank != bank || !string.Equals(mapping.Source, source, StringComparison.Ordinal)) continue;
-            events.Add(new MidiActionEvent(deviceId, mapping.Action, mapping.Domain, 0, false, false, source, timestamp, isVirtual));
-        }
-        foreach (var macro in profile.Macros)
-        {
-            if (macro.Bank != bank || !string.Equals(macro.Source, source, StringComparison.Ordinal)) continue;
-            foreach (var action in macro.Actions)
-                events.Add(new MidiActionEvent(deviceId, action, ControlDomain.LivePerformance, 0, false, false, source, timestamp, isVirtual));
+            var pressed = _pressed[key];
+            _pressed.Remove(key);
+            events.Add(new MidiActionEvent(pressed.DeviceId, pressed.Action, pressed.Domain, 0, false, false,
+                pressed.Source, timestamp, pressed.IsVirtual));
         }
     }
+
+    private static string PressKey(string deviceId, string source, PerformanceAction action, ControlDomain domain) =>
+        deviceId + "|" + source + "|" + action + "|" + domain;
 
     private bool ModifierHeld(string deviceId, string? modifierSource) =>
         string.IsNullOrWhiteSpace(modifierSource)

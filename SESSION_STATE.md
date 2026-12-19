@@ -10,8 +10,8 @@
 - The first-song UI draft includes Chorus Encore search, filters, paging, cancellation, `.sng` installation, a library scan, Clone Hero discovery/launch, and settings backup/restore.
 - Safe download and `.sng` validation code includes synthetic regression tests.
 - A Windows build/test and Ubuntu Core-test workflow exists. For commit `92649a6`, the Windows job (build, core tests and platform tests) and the Ubuntu `core-linux` job (core tests) passed [CONFIRMED; GitHub Actions]. The exact test counts were not read from the run logs.
-- An experimental Ghost Performer core module (`Backstage.Core.GhostPerformer/`, `GHOST_PERFORMER.md`, `GhostPerformerTests.cs`) is present in the working tree. It has not yet been verified by CI.
-- The remaining requested milestones—simulated device states, large-library responsiveness, update recovery, unified controller setup, and MIDI mapping—are not implemented.
+- The selected Ghost Performer architecture is independent apps with a documented loopback-only local API [PROPOSED; `GHOST_PERFORMER.md`]. The experimental core module (`Backstage.Core.GhostPerformer/`, `GhostPerformerTests.cs`) is present in the working tree. It has not yet been verified by CI.
+- The remaining requested milestones—the local API host, Backstage Ghost Performer UI, simulated device states, large-library responsiveness, update recovery, unified controller setup, Windows/Linux capture adapters and MIDI mapping—are not fully implemented.
 
 ## Verification boundary
 
@@ -23,11 +23,13 @@
 ## Continuation order
 
 1. Verify and commit the experimental Ghost Performer core through CI before relying on it.
-2. Implement simulated controller and adapter states with deterministic tests.
-3. Keep large libraries responsive and measure synthetic-library behavior.
-4. Add safe app-update recovery and rollback tests.
-5. Unify controller setup while preserving Jaguar-specific guidance.
-6. Implement MIDI Learn and saved MIDI-to-Clone Hero mappings; label the Nektar input path experimental until physically verified.
-7. Commit and push the verified milestones to the existing repository. Publish a release only after the final release build and checks pass.
+2. Build the loopback local API host and contract tests with a simulated client.
+3. Add the Backstage Ghost Performer screen and keyboard/scale checks.
+4. Implement simulated controller and adapter states with deterministic tests.
+5. Keep large libraries responsive and measure synthetic-library behavior.
+6. Add safe app-update recovery and rollback tests.
+7. Unify controller setup while preserving Jaguar-specific guidance.
+8. Add Windows/Linux capture adapters, virtual MIDI end-to-end runs and physical hardware qualification; label the Nektar/Jaguar/game path unverified until tested.
+9. Commit and push the verified milestones to the existing repository. Publish a release only after the final release build and checks pass.
 
 Issues #1–#9 and `ROADMAP.md` were reviewed as references for the existing foundation scope. CI results for `92649a6` are recorded above; physical checks, manual UI checks, live chart installs and releases remain unverified.
