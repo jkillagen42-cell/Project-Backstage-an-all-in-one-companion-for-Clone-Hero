@@ -90,7 +90,9 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string? settingsExePath;
     [ObservableProperty] private string? settingsSongsFolder;
     [ObservableProperty] private string settingsMessage = "";
+    [ObservableProperty] private DetectedInstallRow? selectedDetectedInstall;
     [ObservableProperty] private SettingsBackupRow? selectedSettingsBackup;
+    public ObservableCollection<DetectedInstallRow> DetectedInstalls { get; } = new();
     public ObservableCollection<SettingsBackupRow> SettingsBackups { get; } = new();
     [ObservableProperty] private string[] channels;
     [ObservableProperty] private string updateChannel;
@@ -144,7 +146,21 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void RefreshDetection()
     {
-        _install = ApplySongsFolderOverride(GameLocator.Detect(_config.CloneHeroExePath));
+        var installs = GameLocator.DetectAll(_config.CloneHeroExePath);
+        DetectedInstalls.Clear();
+        foreach (var install in installs)
+        {
+            var version = string.IsNullOrWhiteSpace(install.Version) ? "unknown version" : "v" + install.Version;
+            DetectedInstalls.Add(new DetectedInstallRow(install.ExePath, $"{version} · {install.Mode} · {install.ExePath}"));
+        }
+
+        var selected = string.IsNullOrWhiteSpace(_config.CloneHeroExePath)
+            ? installs.FirstOrDefault()
+            : installs.FirstOrDefault(install => SamePath(install.ExePath, _config.CloneHeroExePath));
+        SelectedDetectedInstall = selected is null
+            ? null
+            : DetectedInstalls.FirstOrDefault(row => SamePath(row.ExePath, selected.ExePath));
+        _install = ApplySongsFolderOverride(selected);
         _adapter = WindowsDeviceProbe.CheckAdapter();
 
         if (_install is null)
@@ -437,6 +453,14 @@ public sealed partial class MainViewModel : ObservableObject
     // ---------- Settings ----------
 
     [RelayCommand]
+    private void UseSelectedDetectedInstall()
+    {
+        if (SelectedDetectedInstall is null) return;
+        SettingsExePath = SelectedDetectedInstall.ExePath;
+        SaveSettings();
+    }
+
+    [RelayCommand]
     private void SaveSettings()
     {
         _config.CloneHeroExePath = string.IsNullOrWhiteSpace(SettingsExePath) ? null : SettingsExePath!.Trim();
@@ -446,6 +470,12 @@ public sealed partial class MainViewModel : ObservableObject
         RefreshDetection();
         if (!SettingsMessage.StartsWith("Songs folder override could not be used:", StringComparison.Ordinal))
             SettingsMessage = "Saved to " + BackstagePaths.ConfigFile;
+    }
+
+    private static bool SamePath(string first, string second)
+    {
+        try { return string.Equals(Path.GetFullPath(first), Path.GetFullPath(second), StringComparison.OrdinalIgnoreCase); }
+        catch { return false; }
     }
 
     private CloneHeroInstall? ApplySongsFolderOverride(CloneHeroInstall? install)
@@ -484,7 +514,7 @@ public sealed partial class MainViewModel : ObservableObject
             SettingsBackupResult result;
             using (var store = LibraryStore.Open(BackstagePaths.DatabaseFile))
                 result = SettingsBackup.Backup(_install, BackstagePaths.SettingsBackupsDir, store, "Backstage Settings screen");
-            SettingsMessage = $"Settings backed up to {result.ZipPath} (SHA-256 {result.Sha256[..12]}...).";
+            SettingsMessage = $"Clone Hero data backed up to {result.ZipPath} (SHA-256 {result.Sha256[..12]}...).";
             RefreshSettingsBackups();
         }
         catch (Exception ex) { SettingsMessage = "Backup failed: " + ex.Message; }
@@ -511,8 +541,8 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (_install is null) { SettingsMessage = "Clone Hero was not found."; return; }
         var selectedBackup = SelectedSettingsBackup;
-        if (selectedBackup is null) { SettingsMessage = "Select a settings backup first."; return; }
-        if (MessageBox.Show("Restore the selected Clone Hero settings.ini backup? The current settings file will first be backed up.",
+        if (selectedBackup is null) { SettingsMessage = "Select a Clone Hero data backup first."; return; }
+        if (MessageBox.Show("Restore settings.ini from the selected Clone Hero data backup? The current settings file will first be backed up.",
             "Restore Clone Hero settings", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
 
         try
@@ -604,6 +634,8 @@ public sealed record InstalledRow(string Name, string Artist, string Charter, st
 {
     public string Highlight => Problem is null ? "" : "Problem: " + Problem;
 }
+
+public sealed record DetectedInstallRow(string ExePath, string Display);
 
 public sealed record SettingsBackupRow(string Path, DateTimeOffset CreatedAt, string? Note)
 {

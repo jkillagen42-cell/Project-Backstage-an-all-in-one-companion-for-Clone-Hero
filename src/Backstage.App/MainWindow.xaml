@@ -218,14 +218,19 @@
                         <TextBox Text="{Binding SettingsExePath, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputBox}" Margin="0,4,0,10" AutomationProperties.Name="Clone Hero executable path" />
                         <TextBlock Text="Songs folder override (optional)" />
                         <TextBox Text="{Binding SettingsSongsFolder, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputBox}" Margin="0,4,0,10" AutomationProperties.Name="Songs folder override" />
+                        <TextBlock Text="Detected Clone Hero installations" Style="{StaticResource SectionHeader}" Margin="0,8,0,6" />
+                        <ComboBox ItemsSource="{Binding DetectedInstalls}" SelectedItem="{Binding SelectedDetectedInstall, Mode=TwoWay}"
+                                  DisplayMemberPath="Display" Style="{StaticResource Combo}" AutomationProperties.Name="Detected Clone Hero installations" />
+                        <Button Content="Use selected install" Command="{Binding UseSelectedDetectedInstallCommand}" Style="{StaticResource SmallButton}" HorizontalAlignment="Left" Margin="0,8,0,10" />
                         <WrapPanel>
                             <Button Content="Save paths" Command="{Binding SaveSettingsCommand}" Style="{StaticResource GoldButton}" Margin="0,0,8,0" />
-                            <Button Content="Back up settings" Command="{Binding BackUpSettingsCommand}" Style="{StaticResource SmallButton}" />
+                            <Button Content="Back up Clone Hero data" Command="{Binding BackUpSettingsCommand}" Style="{StaticResource SmallButton}" />
                         </WrapPanel>
-                        <TextBlock Text="Settings backups" Style="{StaticResource SectionHeader}" Margin="0,14,0,6" />
+                        <TextBlock Text="Backups include settings, profile data, and scores; restore changes only settings.ini. Songs and caches are excluded." Foreground="{StaticResource CreamDim}" Margin="0,8,0,0" />
+                        <TextBlock Text="Clone Hero data backups" Style="{StaticResource SectionHeader}" Margin="0,14,0,6" />
                         <ListBox ItemsSource="{Binding SettingsBackups}" SelectedItem="{Binding SelectedSettingsBackup}"
-                                 DisplayMemberPath="Display" Height="120" AutomationProperties.Name="Settings backups" />
-                        <Button Content="Restore selected backup" Command="{Binding RestoreSelectedSettingsCommand}"
+                                 DisplayMemberPath="Display" Height="120" AutomationProperties.Name="Clone Hero data backups" />
+                        <Button Content="Restore settings.ini from selected backup" Command="{Binding RestoreSelectedSettingsCommand}"
                                 Style="{StaticResource SmallButton}" HorizontalAlignment="Left" Margin="0,8,0,0" />
                         <TextBlock Text="{Binding SettingsMessage}" Margin="0,8,0,0" />
                     </StackPanel>

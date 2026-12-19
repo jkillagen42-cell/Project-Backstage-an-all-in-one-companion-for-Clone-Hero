@@ -68,7 +68,7 @@ public static class Program
               Backstage.Cli install <md5> [--no-video] [--force] [--songs <dir>]
                                                                       Download and install a chart
               Backstage.Cli library                                   Scan the Songs folder and list installed charts
-              Backstage.Cli backup-settings                           Back up Clone Hero settings.ini (zip)
+              Backstage.Cli backup-settings                           Back up Clone Hero settings, profiles and scores (zip)
               Backstage.Cli update-check [--channel X]                Check GitHub Releases for a Backstage update
               Backstage.Cli update                                    Download the newest Backstage update and restart
               Backstage.Cli rollback [--to X.Y.Z]                     Roll back the installed Backstage to an older release
@@ -292,7 +292,7 @@ public static class Program
         if (install is null) { Console.Error.WriteLine("Clone Hero not found."); return 1; }
         using var store = LibraryStore.Open(BackstagePaths.DatabaseFile);
         var r = SettingsBackup.Backup(install, BackstagePaths.SettingsBackupsDir, store, "cli backup");
-        Console.WriteLine($"Settings backed up: {r.ZipPath}");
+        Console.WriteLine($"Clone Hero data backed up: {r.ZipPath}");
         Console.WriteLine($"  SHA-256: {r.Sha256}");
         return 0;
     }
