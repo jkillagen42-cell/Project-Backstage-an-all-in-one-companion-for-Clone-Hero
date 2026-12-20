@@ -418,6 +418,35 @@ public class ControllerCenterTests
     }
 
     [Fact]
+    public void Absent_adapter_with_leftover_driver_record_is_not_reported_healthy()
+    {
+        var snapshot = new ControllerProbeSnapshot
+        {
+            Adapter = new AdapterStatus(DeviceStates.AdapterMissing, null, null, null, "No Xbox Wireless Adapter for Windows was found."),
+            AdapterDriver = new AdapterDriverSnapshot("Microsoft", "1.0.0.0", -1, "2023-01-01", "mt7612us.inf"),
+            IsSimulated = false,
+        };
+        var report = ControllerCenterRules.Evaluate(snapshot, ControllerKind.Rb4Jaguar);
+
+        Assert.Contains(report.Health, c => c.Name == "Adapter driver" && c.Status == "INFO" && c.Detail.Contains("not present"));
+        Assert.DoesNotContain(report.Health, c => c.Name == "Adapter driver" && c.Status == "OK");
+        Assert.False(new AdapterDriverSnapshot(null, null, -1, null, null).IsHealthy);
+    }
+
+    [Fact]
+    public void Healthy_adapter_does_not_offer_a_service_restart_for_a_stopped_game_input_driver()
+    {
+        var snapshot = JaguarSnapshot(Install("1.1.0.6169")) with
+        {
+            GameInputService = new ServiceSnapshot("xboxgip", "Xbox Game Input Protocol Driver", "Stopped", true),
+        };
+        var report = ControllerCenterRules.Evaluate(snapshot, ControllerKind.Rb4Jaguar);
+
+        Assert.Contains(report.Health, c => c.Name == "Xbox Game Input service (xboxgip)" && c.Status == "WARN");
+        Assert.DoesNotContain(report.Repairs, r => r.Kind == RepairActionKind.RestartPc);
+    }
+
+    [Fact]
     public void Wizard_uses_model_specific_sync_and_stratocaster_has_no_firmware_step()
     {
         var jaguar = ControllerCenterRules.Wizard(JaguarSnapshot(null, adapterConnected: false), ControllerKind.Rb4Jaguar);

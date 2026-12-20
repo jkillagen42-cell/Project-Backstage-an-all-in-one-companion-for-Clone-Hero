@@ -17,6 +17,10 @@ public static class BackstagePaths
     public static string MidiProfileFile => Path.Combine(ControllersDir, "midi-profile.json");
     public static string GhostDir => Path.Combine(DataRoot, "ghost");
     public static string GhostTokenFile => Path.Combine(GhostDir, "token");
+    public static string GhostSessionFile => Path.Combine(GhostDir, "session.json");
+    public static string SessionStateFile => Path.Combine(DataRoot, "session.json");
+    public static string SessionPresetsFile => Path.Combine(DataRoot, "sessions", "presets.json");
+    public static string PocketRemixDir => Path.Combine(DataRoot, "pocket-remix");
 }
 
 public enum GameVersionSource { VersionJson, Registry, FolderName, Unknown }

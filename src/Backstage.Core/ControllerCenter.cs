@@ -262,6 +262,11 @@ public static class ControllerCenterRules
                     snapshot.Adapter.State == DeviceStates.AdapterMissing ? "INFO" : "UNVERIFIED",
                     sim + "Driver details were not read from Windows." + (snapshot.IsSimulated ? "" : " Run Diagnose and Repair to read them.")));
             }
+            else if (snapshot.AdapterDriver.ProblemCode < 0)
+            {
+                checks.Add(new DiagnosticCheck("Adapter driver", "INFO",
+                    sim + "A driver record exists, but the adapter is not plugged in or not present, so the driver health cannot be read." + DescribeDriver(snapshot.AdapterDriver)));
+            }
             else if (snapshot.AdapterDriver.IsHealthy)
             {
                 checks.Add(new DiagnosticCheck("Adapter driver", "OK", sim + "Driver problem code is 0." + DescribeDriver(snapshot.AdapterDriver)));
@@ -276,7 +281,7 @@ public static class ControllerCenterRules
             checks.Add(ServiceCheck("Adapter service (mt7612US)", snapshot.AdapterService, sim,
                 "This is the adapter's driver service. If it is stopped, check the adapter in Device Manager and restart the PC."));
             checks.Add(ServiceCheck("Xbox Game Input service (xboxgip)", snapshot.GameInputService, sim,
-                "Xbox Game Input Protocol driver, used by Xbox One instruments. The Clone Hero wiki reports that on Windows 11 Microsoft GameInput can block RB4InstrumentMapper [REPORTED]."));
+                "On clonehero.net/guides/first-time-setup: on Windows 11, Xbox Game Input can prevent RB4InstrumentMapper from working. Installing an Xbox Game Input update from Microsoft Store has fixed this for some. Backstage only reads this service."));
             checks.Add(AccessoryServiceCheck(snapshot.AccessoryService, sim));
         }
 
@@ -291,8 +296,10 @@ public static class ControllerCenterRules
             }
             else
             {
+                // The sync order follows the official Clone Hero set-up guide: turn the guitar on
+                // first, then hold the adapter button, then the guitar button.
                 checks.Add(new DiagnosticCheck("Paired guitar", "UNVERIFIED",
-                    sim + "Windows did not list an \"Xbox compatible game controller\". The guitar may not be paired yet, or the listing may use another name. Follow the pairing wizard and test inputs."));
+                    sim + "Windows did not list an \"Xbox compatible game controller\". The guitar may not be paired yet, or the listing may use another name. Turn the guitar on, hold the adapter button until it flashes, then hold the guitar's Xbox button until both stay solid. Follow the pairing wizard and test inputs."));
             }
         }
         else if (ControllerCatalog.IsMidi(kind))
@@ -333,6 +340,13 @@ public static class ControllerCenterRules
             connection.Path == ControllerConnectionPath.GuideOnly ? "INFO" : "OK",
             connection.Title + ". " + connection.Detail));
 
+        // Xbox Accessories app can reset the adapter since some accessories require it.
+        if (wireless && snapshot.Adapter.State == DeviceStates.AdapterOk && !snapshot.HasXboxPairedController)
+        {
+            checks.Add(new DiagnosticCheck("Xbox Accessories app", "INFO",
+                sim + "If the adapter never shows as ready (XBOX ACC), the official Clone Hero set-up guide suggests resetting the adapter in the Xbox Accessories app. Backstage does not open or change the app."));
+        }
+
         // Legacy tools
         if (ControllerCatalog.SupportsLegacyMapper(kind))
         {
@@ -341,10 +355,10 @@ public static class ControllerCenterRules
             checks.Add(ToolCheck("ViGEmBus", snapshot.ViGEmBus, needed, sim));
         }
 
-        // Input and physical verification boundary
+        // Controller input
         checks.Add(new DiagnosticCheck("Controller input", "UNVERIFIED",
             sim + (ControllerCatalog.IsMidi(kind)
-                ? "Use the simulated MIDI test and Clone Hero's input viewer. Physical Nektar Impact LX25+ input is untested."
+                ? "Use the live MIDI test and Clone Hero's input viewer. Physical Nektar Impact LX25+ input is untested."
                 : "Use the live XInput test (with RB4InstrumentMapper running) or Clone Hero's input viewer. Physical guitar input is untested.")));
         checks.Add(new DiagnosticCheck("Physical verification", "UNVERIFIED", PhysicalNote));
         return checks;
@@ -556,10 +570,8 @@ public static class ControllerCenterRules
                 kind == ControllerKind.Riffmaster ? "Pair the Riffmaster" : "Turn on the guitar and sync it",
                 kind == ControllerKind.Riffmaster
                     ? "Turn the guitar on and connect it to its own wireless dongle. Clone Hero v1.1 or newer should read it natively; for older Clone Hero use RB4InstrumentMapper."
-                    : "Press the adapter button; its light starts to flash. Turn the guitar on. "
-                      + (kind == ControllerKind.Rb4Jaguar ? "On the Jaguar the sync button is near the D-pad." : "On the Stratocaster the sync button is near the power light.")
-                      + " Hold the sync button until the Xbox button light flashes quickly, then wait for both lights to stay solid."
-                      + " If it will not sync: Windows Settings > Bluetooth & other devices > Add Bluetooth or other device > Everything else > hold the guitar sync button > choose \"Xbox compatible game controller\"; restart the PC and try again if it still fails.",
+                    : "Turn the guitar on first. Hold the adapter button until its light flashes, then hold the guitar's Xbox button (the round button near the D-pad on the Jaguar; near the power light on the Stratocaster) until the Xbox light flashes quickly, and release it. The guitar connects; reset the adapter in the Xbox Accessories app if the adapter light never goes solid."
+                      + " If it still will not connect: Windows Settings > Bluetooth & other devices > Add device > Everything else > hold the guitar's Xbox button > choose \"Xbox compatible game controller\"; restart the PC and try again if needed.",
                 paired ? "DONE" : "CURRENT"));
         }
 
@@ -623,7 +635,7 @@ public static class ControllerCenterRules
                 "Settings > Windows Update > Advanced options > Optional updates > Driver updates. Nothing installs until you click it.",
                 true, false, ""));
             actions.Add(new ControllerRepairAction(RepairActionKind.OpenBluetoothSettings, "Open Windows Bluetooth & other devices",
-                "Add Bluetooth or other device > Everything else > hold the guitar sync button > choose \"Xbox compatible game controller\". This uses the adapter, not Bluetooth.",
+                "Add device > Everything else > hold the guitar's Xbox button > choose \"Xbox compatible game controller\". This uses the adapter, not Bluetooth.",
                 false, false, ""));
         }
         else if (wireless && snapshot.AdapterDriver is { IsHealthy: false })
@@ -644,7 +656,10 @@ public static class ControllerCenterRules
         }
 
         bool adapterServiceStopped = wireless && snapshot.AdapterService is { Installed: true, IsRunning: false };
-        bool gameInputStopped = wireless && snapshot.GameInputService is { Installed: true, IsRunning: false };
+        // xboxgip can legitimately stay stopped until an Xbox One instrument is attached, so it is
+        // only added to the restart advice when the adapter itself is not in the Adapter OK state.
+        bool gameInputStopped = wireless && snapshot.GameInputService is { Installed: true, IsRunning: false }
+            && snapshot.Adapter.State != DeviceStates.AdapterOk;
         if (adapterServiceStopped || gameInputStopped)
         {
             var which = adapterServiceStopped && gameInputStopped
@@ -681,7 +696,7 @@ public static class ControllerCenterRules
             {
                 actions.Add(new ControllerRepairAction(RepairActionKind.InstallRb4InstrumentMapper, "Download RB4InstrumentMapper (official GitHub release)",
                     "Opens the official RB4InstrumentMapper v5.3.0 installer download in your browser. The installer may ask for UAC. Run it, choose ViGEmBus mode and click Start.",
-                    true, true, "Restart the PC if a virtual gamepad appears but inputs do not respond. If inputs still fail on Windows 11, the Clone Hero wiki reports GameInput can block the mapper [REPORTED]."));
+                    true, true, "Restart the PC if a virtual gamepad appears but inputs do not respond. On Windows 11 an out-of-date Xbox Game Input can stop the mapper; update it from Microsoft Store."));
             }
         }
 
@@ -706,7 +721,7 @@ public static class ControllerCenterRules
 
     private static DiagnosticCheck AccessoryServiceCheck(ServiceSnapshot? service, string sim)
     {
-        const string context = "Xbox Accessory Management Service. Windows defaults it to Manual (Trigger Start). Hardening baselines sometimes disable it; when disabled, Xbox controllers and accessories may stop working [REPORTED]. Backstage only reads it and does not change Windows services.";
+        const string context = "The official Clone Hero set-up guide describes XboxGipSvc as the Xbox Accessory Management Service and notes it can cause issues with the adapter on Windows 11; the common fix is to change its Startup type to Manual (Trigger Start) in Services (services.msc) and restart the PC. Windows normally starts it on demand, so a stopped service is only a finding when it is Disabled. Backstage only reads it and never changes Windows services or the registry.";
         const string name = "Xbox Accessory Management Service (XboxGipSvc)";
         if (service is null)
             return new DiagnosticCheck(name, "UNVERIFIED", sim + "Service state was not read. " + context);

@@ -19,7 +19,7 @@ public static class WindowsControllerProbe
     {
         var adapter = WindowsDeviceProbe.CheckAdapter();
         var adapterEntity = ReadAdapterEntity();
-        var driver = ReadAdapterDriver(adapterEntity.ProblemCode);
+        var driver = ReadAdapterDriver(adapterEntity);
         return new ControllerProbeSnapshot
         {
             Adapter = adapter,
@@ -49,10 +49,13 @@ public static class WindowsControllerProbe
             foreach (ManagementObject mo in results)
             {
                 int errorCode = mo["ConfigManagerErrorCode"] is { } e ? Convert.ToInt32(e) : 0;
+                // A device whose problem code is 45 is not present right now. A healthy adapter
+                // reports ConfigManagerErrorCode 0 and Status OK. Report the Windows error code
+                // itself when there is one (for example 10, 28, 43).
                 bool present = errorCode != 45;
                 if (!present) continue;
                 var status = mo["Status"] as string;
-                var code = string.Equals(status, "OK", StringComparison.OrdinalIgnoreCase) ? 0 : (errorCode != 0 ? errorCode : 1);
+                var code = errorCode != 0 ? errorCode : (string.Equals(status, "OK", StringComparison.OrdinalIgnoreCase) ? 0 : 1);
                 return new AdapterEntity(mo["Service"] as string, code, true);
             }
             return new AdapterEntity(null, -1, false);
@@ -63,7 +66,7 @@ public static class WindowsControllerProbe
         }
     }
 
-    private static AdapterDriverSnapshot? ReadAdapterDriver(int problemCode)
+    private static AdapterDriverSnapshot? ReadAdapterDriver(AdapterEntity entity)
     {
         try
         {
@@ -79,7 +82,10 @@ public static class WindowsControllerProbe
                 if (mo["DriverDate"] is DateTime dt) date = dt.ToString("yyyy-MM-dd");
                 else if (mo["DriverDate"] is string s && !string.IsNullOrWhiteSpace(s)) date = s;
                 if (string.IsNullOrWhiteSpace(version) && string.IsNullOrWhiteSpace(provider)) continue;
-                return new AdapterDriverSnapshot(Blank(provider), Blank(version), problemCode >= 0 ? problemCode : 1, date, Blank(inf));
+                // A driver record stays in Windows after the adapter is unplugged. When the
+                // adapter device is not present, the driver must not be reported as healthy.
+                var code = entity.Present ? entity.ProblemCode : -1;
+                return new AdapterDriverSnapshot(Blank(provider), Blank(version), code, date, Blank(inf));
             }
         }
         catch
@@ -208,7 +214,8 @@ public static class WindowsControllerProbe
                 var name = mo["Name"] as string;
                 if (string.IsNullOrWhiteSpace(name)) continue;
                 int errorCode = mo["ConfigManagerErrorCode"] is { } e ? Convert.ToInt32(e) : 0;
-                if (errorCode == 45) continue;
+                bool present = errorCode != 45;
+                if (!present) continue;
                 var id = Blank(mo["PNPDeviceID"] as string) ?? "windows-midi-" + list.Count;
                 var manufacturer = Blank(mo["Manufacturer"] as string) ?? "";
                 list.Add(new MidiDeviceSnapshot(id, Blank(name)!, manufacturer, false));
@@ -218,6 +225,24 @@ public static class WindowsControllerProbe
         {
             // WMI unavailable: report no MIDI devices rather than throwing.
         }
+
+        // Real Windows MIDI ports (winmm) come first and carry their device key; WMI-only entries
+        // are kept after them so a MIDI-class device without a driver is still visible.
+        try
+        {
+            var ports = WindowsMidiProbe.QueryMidiPorts();
+            var portNames = new HashSet<string>(ports.Select(p => p.Name), StringComparer.OrdinalIgnoreCase);
+            var portList = ports
+                .Select(p => new MidiDeviceSnapshot(WindowsMidiProbe.DeviceKey(p), p.Name, "", false))
+                .ToList();
+            foreach (var extra in list)
+            {
+                if (portNames.Contains(extra.Name)) continue;
+                portList.Add(extra);
+            }
+            list = portList;
+        }
+        catch { }
         return list;
     }
 

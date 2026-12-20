@@ -31,6 +31,30 @@ public static class XInputProbe
     [DllImport("xinput1_4.dll", EntryPoint = "XInputGetState")]
     private static extern int XInputGetState(uint dwUserIndex, out XInputState pState);
 
+    /// <summary>
+    /// Decodes the raw XInput buttons/thumbs of a slot that <see cref="PollAll"/> reported connected.
+    /// Returns false when the slot is no longer connected. Used by the live input test to find the
+    /// virtual controller's triggers (the pickup switch) that the guitar summary does not carry.
+    /// </summary>
+    public static bool TryReadRaw(uint slot, out uint buttons, out byte leftTrigger, out byte rightTrigger,
+        out short thumbRX, out short thumbRY)
+    {
+        buttons = 0; leftTrigger = 0; rightTrigger = 0; thumbRX = 0; thumbRY = 0;
+        try
+        {
+            if (XInputGetState(slot, out var state) != 0) return false;
+            var pad = state.Gamepad;
+            buttons = pad.wButtons;
+            leftTrigger = pad.bLeftTrigger;
+            rightTrigger = pad.bRightTrigger;
+            thumbRX = pad.sThumbRX;
+            thumbRY = pad.sThumbRY;
+            return true;
+        }
+        catch (DllNotFoundException) { return false; }
+        catch (EntryPointNotFoundException) { return false; }
+    }
+
     /// <summary>Returns every connected XInput slot (0..3), decoded into guitar controls.</summary>
     public static IReadOnlyList<LiveControllerState> PollAll()
     {

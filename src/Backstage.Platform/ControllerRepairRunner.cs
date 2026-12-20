@@ -32,7 +32,7 @@ public static class ControllerRepairRunner
 
             case RepairActionKind.OpenServices:
                 Process.Start(new ProcessStartInfo("services.msc") { UseShellExecute = true });
-                return "Opened Services. Xbox Accessory Management Service (XboxGipSvc) defaults to Manual (Trigger Start); Backstage made no changes.";
+                return "Opened Services. Xbox Accessory Management Service (XboxGipSvc) is commonly set to Manual (Trigger Start) if the adapter has issues on Windows 11; Backstage made no changes.";
 
             case RepairActionKind.InstallViGEmBus:
                 OpenUrl(ControllerLinks.ViGEmBusInstaller);
