@@ -186,12 +186,17 @@ function Install-PocketRemixPackage {
     $installer = Join-Path $tempDir $fileName
     try {
         Write-Log "Downloading the official Pocket Remix Studio $($manifest.version) installer."
-        Invoke-WebRequest -Uri $manifest.url -OutFile $installer -UseBasicParsing
+        try {
+            Invoke-WebRequest -Uri $manifest.url -OutFile $installer -UseBasicParsing
+        } catch {
+            Write-Log "Pocket Remix Studio was not installed: its official installer could not be downloaded ($($_.Exception.Message))."
+            return 3
+        }
         $actual = (Get-FileHash -Path $installer -Algorithm SHA256).Hash.ToLowerInvariant()
         Write-Log "Pocket Remix installer SHA-256: $actual"
         if ($actual -ne $expected) {
-            Write-Log "Pocket Remix Studio was not installed: SHA-256 mismatch (expected $expected)."
-            return 4
+            Write-Log "Pocket Remix Studio was not installed: SHA-256 mismatch (expected $expected). Nothing was run."
+            return 3
         }
         Write-Log 'Pocket Remix installer SHA-256 matches the official release; running its own installer silently.'
         $p = Start-Process -FilePath $installer -ArgumentList '/S' -WindowStyle Hidden -Wait -PassThru
@@ -216,7 +221,10 @@ try {
 
     if ($PocketRemix) {
         $code = Install-PocketRemixPackage
-        if ($code -ne 0) {
+        if ($code -eq 3) {
+            Write-Log 'Pocket Remix Studio was skipped because no verified official package was available. Backstage Studio stays installed.'
+        }
+        elseif ($code -ne 0) {
             Remove-BackstageIfInstalled -Reason 'the optional Pocket Remix Studio installation did not complete'
             Write-Log "Backstage Studio was rolled back after Pocket Remix Studio step failed with code $code."
             Write-Log 'Nothing was left half-installed. User data in %LOCALAPPDATA%\Backstage was preserved.'
