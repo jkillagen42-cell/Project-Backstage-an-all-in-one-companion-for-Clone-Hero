@@ -14,6 +14,8 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Backstage.Core.Tests", "tes
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Backstage.Platform.Tests", "tests\Backstage.Platform.Tests\Backstage.Platform.Tests.csproj", "{F6152739-8A02-43B4-DFE0-5B6C7D8E9F01}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Backstage.App.UiTests", "tests\Backstage.App.UiTests\Backstage.App.UiTests.csproj", "{A7263640-9B13-44C5-EFE1-6C7D8E9F0212}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -44,6 +46,10 @@ Global
 		{F6152739-8A02-43B4-DFE0-5B6C7D8E9F01}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{F6152739-8A02-43B4-DFE0-5B6C7D8E9F01}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{F6152739-8A02-43B4-DFE0-5B6C7D8E9F01}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A7263640-9B13-44C5-EFE1-6C7D8E9F0212}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A7263640-9B13-44C5-EFE1-6C7D8E9F0212}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A7263640-9B13-44C5-EFE1-6C7D8E9F0212}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A7263640-9B13-44C5-EFE1-6C7D8E9F0212}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
