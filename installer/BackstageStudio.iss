@@ -39,6 +39,8 @@ CloseApplications=no
 RestartApplications=no
 AllowNoIcons=yes
 MinVersion=10.0.19041
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
