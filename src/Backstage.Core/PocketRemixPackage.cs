@@ -162,6 +162,7 @@ public static class PocketRemixPackageVerifier
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return null;
         var name = uri.Segments.Length == 0 ? "" : uri.Segments[^1];
+        name = name.Trim('/');
         return string.IsNullOrWhiteSpace(name) ? null : Uri.UnescapeDataString(name);
     }
 }
