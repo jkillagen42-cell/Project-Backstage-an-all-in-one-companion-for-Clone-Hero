@@ -95,7 +95,7 @@ public sealed partial class MainViewModel
             {
                 DeviceStates.AdapterOk => "Detected, driver reported OK",
                 DeviceStates.AdapterMissing => "Not detected",
-                _ => _adapter.Detail,
+                _ => _adapter.Message,
             },
             string.Equals(_adapter.State, DeviceStates.AdapterOk, StringComparison.OrdinalIgnoreCase));
 

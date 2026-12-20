@@ -28,7 +28,6 @@ public sealed partial class MainViewModel
     private MidiInputMonitor? _liveMidiMonitor;
     private DispatcherTimer? _midiPollTimer;
     private IReadOnlyList<WindowsMidiProbe.MidiInputDevice> _midiPorts = Array.Empty<WindowsMidiProbe.MidiInputDevice>();
-    private WindowsMidiProbe.MidiInputDevice? _selectedMidiPort;
 
     public ObservableCollection<string> MidiPortNames { get; } = new();
     [ObservableProperty] private string? selectedMidiPortName;

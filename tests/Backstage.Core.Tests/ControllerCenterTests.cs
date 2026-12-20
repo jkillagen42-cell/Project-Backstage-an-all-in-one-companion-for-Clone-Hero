@@ -151,8 +151,28 @@ public class ControllerCenterTests
         Assert.True(restart.RequiresConfirmation);
         Assert.False(restart.RequiresAdmin);
         Assert.Contains("mt7612US", restart.Description);
-        Assert.Contains("xboxgip", restart.Description);
+        // xboxgip may legitimately stay stopped while the adapter is OK, so it is not part of the restart advice.
+        Assert.DoesNotContain("xboxgip", restart.Description);
         Assert.Contains(report.Repairs, r => r.Kind == RepairActionKind.OpenDeviceManager);
+    }
+
+    [Fact]
+    public void Stopped_xboxgip_is_part_of_the_restart_advice_only_when_the_adapter_is_not_ok()
+    {
+        var snapshot = new ControllerProbeSnapshot
+        {
+            Adapter = new AdapterStatus(DeviceStates.AdapterNotReady, "Xbox Wireless Adapter for Windows", "USB\\VID_045E&PID_02FE\\1", "Error", "Adapter present but not ready."),
+            AdapterDriver = new AdapterDriverSnapshot("Microsoft", "1.0.0.0", 10, null, "mt7612us.inf"),
+            AdapterService = new ServiceSnapshot("mt7612US", "Xbox Wireless Adapter driver service", "Stopped", true),
+            GameInputService = new ServiceSnapshot("xboxgip", "Xbox Game Input Protocol Driver", "Stopped", true),
+            Install = Install("1.1.0.6169"),
+            IsSimulated = false,
+        };
+        var report = ControllerCenterRules.Evaluate(snapshot, ControllerKind.Rb4Jaguar);
+
+        var restart = Assert.Single(report.Repairs, r => r.Kind == RepairActionKind.RestartPc);
+        Assert.Contains("mt7612US", restart.Description);
+        Assert.Contains("xboxgip", restart.Description);
     }
 
     [Fact]
