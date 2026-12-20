@@ -38,9 +38,10 @@ public class MainWindowUiTests
 
         foreach (var (width, height) in new[] { (1920.0, 1080.0), (2560.0, 1440.0) })
         {
+            var vm = new MainViewModel();
             var window = new MainWindow
             {
-                DataContext = new MainViewModel(),
+                DataContext = vm,
                 Width = width,
                 Height = height,
                 WindowStartupLocation = WindowStartupLocation.Manual,
@@ -61,9 +62,9 @@ public class MainWindowUiTests
                 window.UpdateLayout();
             }
 
-            foreach (var section in window.Sections)
+            foreach (var section in vm.Sections)
             {
-                window.SelectedSection = section;
+                vm.SelectedSection = section;
                 Pump();
                 Pump();
                 ValidateSection(window, section, failures);
@@ -83,7 +84,7 @@ public class MainWindowUiTests
             return;
         }
         var presenter = Descendants<ContentPresenter>(host).FirstOrDefault();
-        if (presenter is null || VisualTreeHelper.GetChild(presenter, 0) is not UIElement content)
+        if (presenter is null || VisualTreeHelper.GetChild(presenter, 0) is not FrameworkElement content)
         {
             failures.Add($"{section}: no rendered content under SectionHost.");
             return;
@@ -103,10 +104,15 @@ public class MainWindowUiTests
                 && string.IsNullOrWhiteSpace(AutomationProperties.GetName(button)))
                 failures.Add($"{section}: a Button has neither visible text nor an automation name.");
         }
-        foreach (var box in Descendants<ComboBox>(content).Concat(Descendants<TextBox>(content)))
+        foreach (var combo in Descendants<ComboBox>(content))
+        {
+            if (string.IsNullOrWhiteSpace(AutomationProperties.GetName(combo)))
+                failures.Add($"{section}: a ComboBox has no automation name.");
+        }
+        foreach (var box in Descendants<TextBox>(content))
         {
             if (string.IsNullOrWhiteSpace(AutomationProperties.GetName(box)))
-                failures.Add($"{section}: a {box.GetType().Name} has no automation name.");
+                failures.Add($"{section}: a TextBox has no automation name.");
         }
     }
 
