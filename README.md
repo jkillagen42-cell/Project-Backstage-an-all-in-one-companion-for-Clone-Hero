@@ -26,7 +26,6 @@ These steps are based on official sources. Physical pairing and gameplay have no
 ---
 
 ## Documents
-
 | File | What it covers |
 | --- | --- |
 | [RESEARCH.md](RESEARCH.md) | Verified facts and open questions about hardware, Clone Hero, song sources and existing apps. |
@@ -38,6 +37,7 @@ These steps are based on official sources. Physical pairing and gameplay have no
 | [SECURITY.md](SECURITY.md) | Security rules, download checks, privacy, licensing table. |
 | [PHYSICAL_QUALIFICATION.md](PHYSICAL_QUALIFICATION.md) | The physical-hardware test checklist: every row is PENDING until run on the target PC. |
 | [CHANGELOG.md](CHANGELOG.md) | Changes to this repository. |
+| [installer/](installer/) | The coordinated Windows bootstrapper: Backstage Studio plus the optional, separately licensed Pocket Remix Studio with a SHA-256 check. |
 | [AGENTS.md](AGENTS.md) | Rules for AI agents and contributors. |
 | [LICENSE](LICENSE) | GNU GPL v3.0. |
 

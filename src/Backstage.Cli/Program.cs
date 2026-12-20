@@ -31,6 +31,7 @@ public static class Program
                 "ghost-lab" => GhostLab(rest),
                 "ghost-host" => await GhostHostAsync(rest),
                 "controller-center" => ControllerCenter(rest),
+                "package-manifest" => PackageManifest(rest),
                 "version" => Version(),
                 _ => Help(cmd),
             };
@@ -79,6 +80,7 @@ public static class Program
               Backstage.Cli ghost-lab [--json]                        Run the simulated Ghost Performer lab (no hardware)
               Backstage.Cli ghost-host [--port N]                     Run the loopback-only Ghost Performer API (127.0.0.1)
               Backstage.Cli controller-center [--model X] [--json]     Read-only Controller Center diagnosis (no changes)
+              Backstage.Cli package-manifest <path>                   Validate the installer's Pocket Remix package manifest
               Backstage.Cli version                                   Print the Backstage version
 
             Exit codes: 0 success, 1 error, 2 usage.
@@ -472,6 +474,49 @@ public static class Program
                 Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() },
             };
             Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(report, options));
+        }
+        return 0;
+    }
+
+    private static int PackageManifest(List<string> rest)
+    {
+        if (rest.Count == 0 || string.IsNullOrWhiteSpace(rest[0]))
+        {
+            Console.Error.WriteLine("Usage: package-manifest <path to pocket-remix-manifest.json>");
+            return 2;
+        }
+        var path = rest[0];
+        if (!File.Exists(path))
+        {
+            Console.Error.WriteLine("The manifest file was not found: " + path);
+            return 1;
+        }
+
+        PocketRemixPackageManifest manifest;
+        try { manifest = PocketRemixPackageCodec.Deserialize(File.ReadAllText(path)); }
+        catch (InvalidDataException ex)
+        {
+            Console.Error.WriteLine("ERROR: " + ex.Message);
+            return 1;
+        }
+
+        var problems = PocketRemixPackageCodec.Validate(manifest);
+        var state = PocketRemixPackageCodec.GetState(manifest);
+        Console.WriteLine("Pocket Remix Studio package manifest: " + path);
+        Console.WriteLine($"  Format: {manifest.Format}");
+        Console.WriteLine($"  Version: {(string.IsNullOrWhiteSpace(manifest.Version) ? "(missing)" : manifest.Version)}");
+        Console.WriteLine($"  Licence: {manifest.License} (kept separate; never relicensed as GPL)");
+        Console.WriteLine($"  Installer: {(string.IsNullOrWhiteSpace(manifest.Url) ? "(missing)" : manifest.Url)}");
+        Console.WriteLine($"  SHA-256: {(string.IsNullOrWhiteSpace(manifest.Sha256) ? "(not pinned; a published checksum asset is required)" : manifest.Sha256)}");
+        Console.WriteLine($"  Checksum asset: {(manifest.ChecksumAsset ?? "(none)")}");
+        Console.WriteLine(state.IsAvailable
+            ? "  State: AVAILABLE — the bootstrapper may offer the optional task."
+            : "  State: UNAVAILABLE — the bootstrapper refuses to install Pocket Remix Studio unverified.");
+
+        if (problems.Count > 0)
+        {
+            foreach (var problem in problems) Console.Error.WriteLine("  PROBLEM: " + problem);
+            return 1;
         }
         return 0;
     }

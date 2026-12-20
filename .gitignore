@@ -2,6 +2,10 @@
 .freebuff/
 .freemilk/
 
+# Installer build inputs and outputs (the release workflow fills these)
+installer/payload/
+candidate/
+
 # Future code (Phase 1+)
 node_modules/
 bin/

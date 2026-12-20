@@ -81,11 +81,18 @@ Backstage needs no admin rights in its normal flow [PROPOSED]. Cases where admin
 ---
 
 ## 6. Updates and supply chain
-
 - **Backstage updates:** Velopack from GitHub Releases of this repository [CONFIRMED supported]. Stable and beta channels. Release assets are produced only by the repository's GitHub Actions release workflow from tagged commits [PROPOSED].
 - **Branch and release protection:** releases are cut from tags on `main`; the workflow uses the repository's `GITHUB_TOKEN` with minimal permissions [PROPOSED].
 - **Dependency hygiene:** pin NuGet versions in `Directory.Packages.props`; commit the lock file; enable NuGet audit for known vulnerabilities; review new packages for licence, maintenance and size before adding [PROPOSED].
 - **Build provenance:** publish SHA-256 checksums of release assets and a release notes body that lists changes [PROPOSED].
+- **Coordinated bootstrapper:** one Inno Setup installer installs Backstage and optionally Pocket Remix Studio [EXPERIMENTAL; CI pending]. Rules:
+  - Backstage's setup is bundled and runs per-user without elevation.
+  - Pocket Remix Studio is never bundled, copied or relicensed. It is downloaded at install time from its own official GitHub release, only after the user ticks an unchecked, clearly described task.
+  - The download must be HTTPS on an official GitHub release host. Its SHA-256 must match a pinned value in `installer/pocket-remix-manifest.json` or an entry in the release's published checksum asset. With no verifiable hash, the optional component is refused and nothing is installed for it. Backstage never invents a hash.
+  - Every step is logged to `%LOCALAPPDATA%\Backstage\logs\installer.log` and to Inno Setup's own log.
+  - If the optional step fails after Backstage installed, Backstage is uninstalled again so the machine is not left half-installed. User data in `%LOCALAPPDATA%\Backstage` is preserved.
+  - The bootstrapper uninstaller runs Backstage's own uninstaller and preserves `%LOCALAPPDATA%\Backstage`; Pocket Remix keeps its own uninstaller.
+  - No Clone Hero, song, chart or audio file is bundled [CONFIRMED by the installer file list].
 - **Code signing:** a code-signing certificate costs money (not free), so v1.0 may ship unsigned. Unsigned installers can show a Windows SmartScreen warning. This is documented honestly for users; signing can be added later without changing the architecture [PROPOSED].
 
 ---
@@ -128,6 +135,8 @@ Alternative if the project decides never to reuse GPL code: MIT. Do not mix GPL 
 | ViGEmBus | BSD-3-Clause | Not bundled. User-installed driver if needed. | Archived (2023). [CONFIRMED] |
 | vJoy | Open source (check repository licence before bundling) | Not bundled. Optional alternative driver. | Licence must be checked before any redistribution. |
 | Velopack | MIT | Installer and in-place updates. | Supports GitHub Releases and delta updates. [CONFIRMED] |
+| Inno Setup | Inno Setup License (free, source-available; permits free and commercial use and redistribution of compiled installers) | Coordinated bootstrapper for the Windows installation candidate only. | Used to build the installer, not linked into Backstage. [CONFIRMED project licence page] |
+| Pocket Remix Studio | UNLICENSED (its own repository) | Separate application: never bundled, copied into Backstage, or relicensed. The bootstrapper may download its official installer after explicit user consent and a SHA-256 check. | Keeps its own licence, package and uninstaller. [CONFIRMED] |
 | SharpCompress | MIT | Archive extraction (later). | [CONFIRMED] |
 | scan-chart (npm) | MIT (npm metadata); repository has no licence file | Possible reference/port for chart validation (later). | Confirm with the author before copying code. [CONFIRMED npm licence] |
 | parse-sng (npm) | MIT | Reference for `.sng` metadata reading. | [CONFIRMED npm licence] |

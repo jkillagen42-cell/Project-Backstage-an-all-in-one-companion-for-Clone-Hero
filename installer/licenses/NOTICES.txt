@@ -1,0 +1,47 @@
+# Backstage Studio — notices
+
+This installer coordinates two separately licensed applications. It does not merge them and it
+does not relicense either one.
+
+## Backstage Studio (this project)
+
+Copyright the Backstage Studio contributors.
+
+Backstage Studio is free software: you can redistribute it and/or modify it under the terms of the
+GNU General Public License as published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+Backstage Studio is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+The full licence text ships beside the application as `LICENSE` and is also available at
+https://www.gnu.org/licenses/gpl-3.0.html.
+
+Third-party components used by Backstage Studio keep their own licences; the list is in
+`SECURITY.md` §8.2 of the project. They include .NET, WPF, Microsoft.Data.Sqlite, System.Management,
+Velopack and CommunityToolkit.Mvvm (all open source).
+
+## Pocket Remix Studio (optional second application)
+
+Pocket Remix Studio is a separate application from a separate project. It is marked
+**UNLICENSED** in its own repository and is **not** covered by Backstage Studio's GPL licence.
+Its own licence terms and notices are part of its own package and its own installation.
+
+If you tick the optional Pocket Remix Studio task, this installer downloads Pocket Remix Studio's
+own official Windows installer from its official GitHub release, verifies the SHA-256 published
+for that release, and then runs that installer. Pocket Remix Studio is installed with its own
+licence and its own uninstaller. This installer does not copy, modify, relicense or redistribute
+Pocket Remix Studio's code or files.
+
+If no verifiable official package is available, the optional task is refused with an explanation
+and nothing is installed for it.
+
+## Content that is not included
+
+This installer contains no Clone Hero program files, no songs, no charts and no audio. Backstage
+never modifies Clone Hero's program files.
+
+## Privacy
+
+No telemetry, analytics, accounts, advertising or paid services. No user data leaves the PC.

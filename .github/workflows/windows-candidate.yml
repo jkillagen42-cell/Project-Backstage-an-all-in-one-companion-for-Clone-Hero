@@ -45,6 +45,7 @@ jobs:
     runs-on: windows-latest
     env:
       PACK_ID: ProjectBackstage
+      CANDIDATE_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || '0.1.1' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -59,7 +60,7 @@ jobs:
       - name: Pack the candidate full release
         run: >
           vpk pack --packId $env:PACK_ID
-          --packVersion ${{ github.event_name == 'workflow_dispatch' && inputs.version || '0.1.1' }}
+          --packVersion $env:CANDIDATE_VERSION
           --packDir publish --mainExe Backstage.App.exe --packTitle Backstage
           --channel win --outputDir releases
 
@@ -131,12 +132,76 @@ jobs:
           $versions = (Get-ChildItem $app -Directory -Filter 'app-*').Name -join ', '
           Write-Host "Installed version dirs after downgrade: $versions"
 
+      # --- Coordinated two-app bootstrapper (Inno Setup) ---
+      - name: Validate the Pocket Remix package manifest
+        run: dotnet run --project src/Backstage.Cli/Backstage.Cli.csproj --configuration Release -- package-manifest installer/pocket-remix-manifest.json
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Assemble the bootstrapper payload
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path installer\payload | Out-Null
+          $setup = Get-ChildItem releases/*-Setup.exe | Select-Object -First 1
+          if (-not $setup) { throw 'No candidate Setup.exe was produced by vpk pack.' }
+          Copy-Item $setup.FullName installer\payload\BackstageSetup.exe
+          Write-Host "Bundled $($setup.Name) into the coordinated bootstrapper."
+
+      - name: Build the coordinated Backstage Studio bootstrapper
+        shell: pwsh
+        run: |
+          $isccCandidates = @(
+            (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'),
+            (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe'),
+            (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe')
+          )
+          $iscc = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { throw 'Inno Setup 6 compiler (ISCC.exe) was not found after installation.' }
+          & $iscc "installer\BackstageStudio.iss" "/DAppVersion=$env:CANDIDATE_VERSION"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE." }
+          Get-ChildItem candidate\*.exe | Format-Table Name, Length
+
+      - name: Qualify the coordinated installer (install, shortcut, log, uninstall keeps data)
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem candidate/BackstageStudio-Setup-*.exe | Select-Object -First 1
+          if (-not $setup) { throw 'The coordinated bootstrapper was not produced.' }
+          $log = Join-Path $env:TEMP 'backstage-bootstrapper-qualification.log'
+          $p = Start-Process -FilePath $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$log" -PassThru -Wait
+          Get-Process -Name 'Backstage.App' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) { throw "The coordinated installer exited with $($p.ExitCode). See $log" }
+
+          $app = Join-Path $env:LOCALAPPDATA 'ProjectBackstage\current\Backstage.App.exe'
+          if (-not (Test-Path $app)) { throw 'Backstage was not installed by the coordinated bootstrapper.' }
+          $shortcut = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Backstage Studio.lnk'
+          if (-not (Test-Path $shortcut)) { throw 'The coordinated desktop shortcut was not created.' }
+          $installerLog = Join-Path $env:LOCALAPPDATA 'Backstage\logs\installer.log'
+          if (-not (Test-Path $installerLog)) { throw 'The coordinated installer log was not written.' }
+          if (-not (Select-String -Path $installerLog -Pattern 'installation finished successfully' -Quiet)) {
+            throw 'The installer log does not record a successful coordinated installation.'
+          }
+          Write-Host 'Coordinated install verified: app, desktop shortcut and installer log.'
+
+          $uninstaller = Join-Path $env:LOCALAPPDATA 'Programs\Backstage Studio\unins000.exe'
+          if (-not (Test-Path $uninstaller)) { throw 'The coordinated uninstaller was not installed.' }
+          $u = Start-Process -FilePath $uninstaller -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait
+          Get-Process -Name 'Backstage.App' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          if ($u.ExitCode -ne 0) { throw "The coordinated uninstaller exited with $($u.ExitCode)." }
+
+          $data = Join-Path $env:LOCALAPPDATA 'Backstage'
+          if (-not (Test-Path (Join-Path $data 'update-marker.txt'))) { throw 'Uninstall deleted Backstage user data.' }
+          if (Test-Path (Join-Path $env:LOCALAPPDATA 'Programs\Backstage Studio')) {
+            throw 'The coordinated bootstrapper directory survived its uninstaller.'
+          }
+          Write-Host 'Coordinated uninstall verified: app removed, %LOCALAPPDATA%\Backstage preserved.'
+
       # Checksums only for the assets this job actually built.
       - name: Generate SHA-256 manifest
         shell: pwsh
         run: |
-          $lines = foreach ($dir in @('releases', 'releases-old')) {
-            foreach ($file in Get-ChildItem -Path $dir -File) {
+          $lines = foreach ($dir in @('releases', 'releases-old', 'candidate')) {
+            foreach ($file in Get-ChildItem -Path $dir -File -ErrorAction SilentlyContinue) {
               $hash = (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
               "$hash  $dir/$($file.Name)"
             }
@@ -150,5 +215,6 @@ jobs:
           path: |
             releases/
             releases-old/
+            candidate/
             SHA256SUMS.txt
           if-no-files-found: error

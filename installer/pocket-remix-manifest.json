@@ -1,0 +1,9 @@
+{
+  "format": "backstage-pocket-remix/1",
+  "version": "2.7.0",
+  "url": "https://github.com/jkillagen42-cell/Pocket-Remix-Studio/releases/download/v2.7.0/Pocket-Remix-Studio-Setup-2.7.0-x64.exe",
+  "sha256": "",
+  "checksumAsset": "SHA256SUMS.txt",
+  "license": "UNLICENSED",
+  "note": "Pocket Remix Studio keeps its own licence and uninstaller. The bootstrapper downloads this official installer only when the user ticks the optional task, verifies the SHA-256 from the release checksum asset, and never bundles or redistributes it. If the release publishes no checksum, the component is reported unavailable rather than installed unverified."
+}

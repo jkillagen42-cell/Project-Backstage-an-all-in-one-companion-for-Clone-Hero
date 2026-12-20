@@ -91,11 +91,12 @@ Walk through every one at each setting; the rows below are PENDING until then.
 
 | # | Test | Pass criteria | Status |
 | --- | --- | --- | --- |
-| 14.1 | Clean install from the workflow artifact | `Setup.exe` installs, SHA-256 matches `SHA256SUMS.txt`, logs written | PENDING |
-| 14.2 | Installer failure leaves machine recoverable | Simulated failure (e.g. cancelled) leaves no broken shortcuts | PENDING |
-| 15.1 | Upgrade in place preserves data | Performance sessions, controller/MIDI profiles, config and library survive 0.1.0 → 0.1.1 | PENDING |
+| 14.1 | Clean install from the workflow artifact | `BackstageStudio-Setup-*.exe` installs Backstage, SHA-256 matches `SHA256SUMS.txt`, the installer log exists at `%LOCALAPPDATA%\Backstage\logs\installer.log` | PENDING |
+| 14.2 | Installer failure leaves machine recoverable | Declining or cancelling the optional Pocket Remix task, or interrupting the install, leaves no broken app or shortcut; the log names the step | PENDING |
+| 14.3 | Optional Pocket Remix Studio install | Ticking the task downloads the official installer, its SHA-256 matches the release checksum, and Pocket Remix gets its own Apps & features entry and uninstaller | PENDING |
+| 15.1 | Upgrade in place preserves data | Performance sessions, controller/MIDI profiles, config and library survive 0.1.0 → candidate, through the coordinated installer as well as Velopack | PENDING |
 | 15.2 | Rollback | Velopack rollback restores the previous version with data intact | PENDING |
-| 16.1 | Uninstall/reinstall preserves intended user data | `%LOCALAPPDATA%\Backstage` survives; songs untouched | PENDING |
+| 16.1 | Uninstall/reinstall preserves intended user data | The coordinated uninstaller removes Backstage and its shortcut but `%LOCALAPPDATA%\Backstage` survives; songs untouched; Pocket Remix is removed through its own uninstaller | PENDING |
 
 ## Simulated-only evidence (already recorded)
 
