@@ -506,11 +506,10 @@ public sealed class MidiPerformanceEngine
         return ScalePress(value, mapping);
     }
 
-    /// <summary>Scales an already dead-zoned axis value or a momentary press value (no dead zone).</summary>
+    /// <summary>Scales an already dead-zoned axis value or a momentary press value (no dead zone, no invert).</summary>
     private static double ScalePress(double raw, MidiMapping mapping)
     {
         var value = Math.Clamp(raw, 0, 1);
-        if (mapping.Invert) value = 1 - value;
         value = Math.Clamp(value * (double.IsFinite(mapping.Sensitivity) ? mapping.Sensitivity : 1), 0, 1);
         var min = Math.Clamp(mapping.Min, 0, 1);
         var max = Math.Clamp(mapping.Max, 0, 1);
