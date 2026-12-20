@@ -203,6 +203,14 @@ The official **Clone Hero Launcher** [CONFIRMED features, v1.1 release post]:
   - Manual audio offset and video offset.
   - Per-song offset exists in the pause menu under Song Options.
 - **Profiles:** scores are stored per instrument; all profiles share the same score set [CONFIRMED, Clone Hero Wiki "How to Play"]. Multiple named profiles exist in the game.
+- **Native MIDI input for e-kits** [CONFIRMED, Clone Hero Wiki "Drum Mapping Guide"]:
+  - Clone Hero has a built-in MIDI mapper for e-kits: set the profile's Controller setting to Drums, open MIDI Settings, select the kit in Input Device, then run Quick Setup.
+  - Quick Setup maps by detection, not by fixed note numbers: Red pad = snare, Yellow pad = high tom, Blue pad = middle tom, Green pad = low tom, Orange = kick, Yellow cymbal = hi-hat, Blue cymbal = ride, Green cymbal = crash. With Lefty Flip the layout is mirrored and the green cymbal is reused as the red cymbal.
+  - The MIDI mapper supports multiple MIDI notes per mapping and per-note velocity thresholds.
+  - Connect the kit by USB-B (printer cable) or from its MIDI Out to a MIDI-to-USB cable. On Windows, close other software that can claim the MIDI input, or use MIDI loopback software such as loopMIDI.
+  - Open and closed hi-hat inputs should both be mapped to Yellow Cymbal; Start or Select can optionally be mapped from the kit in the Mappings menu.
+- **Keyboard play** [CONFIRMED, Clone Hero Wiki "Keyboard and Gamepads"]: the keyboard is Clone Hero's default controller. Default bindings: Green `A`, Red `S`, Yellow `J`, Blue `K`, Orange `L`, strum up/down `Up`/`Down`, Start/Pause `Enter`, Select/Star Power `H`, whammy `;`. Bindings are changed in the control mapper (Space on the main menu). A keyboard can only be assigned to player 1, and a guitar that emulates a keyboard cannot be combined with a separate keyboard player.
+- **Auto-strum** [CONFIRMED, Clone Hero Wiki]: Gamepad Mode (profile settings) makes the game strum every time a fret button is pressed; since v1.1, releasing a fret also hits the following note when it is timed properly. The All Taps song modifier turns every note into a tap note, so no strum is needed. Backstage recommends these built-in game features rather than sending its own keystrokes or strums.
 - **Simulated Frames:** v1.1 can process input as if the game ran at a higher frame rate (multiplier 1–8). The release post calls it a way to get lower input delay on weaker hardware [CONFIRMED feature; performance depends on the user's system].
 
 ### 3.4 Song formats and folder structure

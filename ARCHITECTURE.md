@@ -276,6 +276,7 @@ Rules:
 - The Jaguar firmware version cannot be read from Windows with documented tools; the pairing and input test is the check. Backstage only opens the official instructions/download after confirmation and never runs `HmxGuitarFlashTool.exe`.
 - Every health result keeps "physical verification: unverified" separate from simulated results.
 - A "Live MIDI input (real device)" card runs the winmm live test against a chosen Windows MIDI port; every result keeps the simulated lab, the real-device path and physical verification separate. Repair-plan Run buttons announce the repair title to screen readers, and status columns wrap instead of clipping at higher display scaling [EXPERIMENTAL].
+- MIDI advice carries the verified Clone Hero facts: e-kits are mapped by the game's own MIDI mapper (Quick Setup; per-note velocity thresholds; no second Backstage mapping path, which would create duplicate inputs); keyboard play and auto-strum are the game's own features (default keys, Gamepad Mode, All Taps) that Backstage recommends without sending keystrokes or strums itself [CONFIRMED, Clone Hero Wiki].
 
 ---
 

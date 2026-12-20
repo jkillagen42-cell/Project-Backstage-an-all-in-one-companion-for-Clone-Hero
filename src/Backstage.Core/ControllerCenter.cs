@@ -370,13 +370,17 @@ public static class ControllerCenterRules
         if (kind == ControllerKind.MidiKeyboard)
         {
             return new ControllerConnectionAdvice(ControllerConnectionPath.NativeMidi, "MIDI keyboard path",
-                "Clone Hero's native MIDI support applies to MIDI drum kits; a general MIDI keyboard may need a MIDI Learn profile (five-fret or six-fret template) and mapping in Clone Hero. Nektar Impact LX25+ behavior is untested.",
+                "Clone Hero's native MIDI support applies to MIDI drum kits; a general MIDI keyboard may need a MIDI Learn profile (five-fret or six-fret template) and mapping in Clone Hero. "
+                + "For keyboard play without a guitar, the official wiki confirms the keyboard is Clone Hero's default controller (Green A, Red S, Yellow J, Blue K, Orange L, strum Up/Down arrows, Start/Pause Enter, Select/Star Power H, whammy ;), and Gamepad Mode in the profile settings auto-strums every fret press. Backstage recommends those built-in game features and never sends its own keystrokes or strums. "
+                + "Nektar Impact LX25+ behavior is untested.",
                 false, false, "No RB4InstrumentMapper or Xbox Wireless Adapter is used. Physical LX25+ MIDI input is unverified.");
         }
         if (kind == ControllerKind.DrumKit)
         {
             return new ControllerConnectionAdvice(ControllerConnectionPath.NativeMidi, "MIDI drum kit path",
-                "Clone Hero supports MIDI drum kits natively. Connect the drum kit's USB or MIDI interface and map pads in Clone Hero.",
+                "Clone Hero has a built-in MIDI mapper for e-kits (official wiki, Drum Mapping Guide): set the profile's Controller to Drums, open MIDI Settings, select the kit in Input Device, then run Quick Setup. "
+                + "Quick Setup maps by detection: Red pad = snare, Yellow pad = high tom, Blue pad = middle tom, Green pad = low tom, Orange = kick, Yellow cymbal = hi-hat, Blue cymbal = ride, Green cymbal = crash. It supports multiple notes per mapping and per-note velocity thresholds. Connect by USB-B or MIDI Out to a MIDI-to-USB cable, and close other software that can claim the MIDI input (or use MIDI loopback software such as loopMIDI). "
+                + "Do not also run this device through a Backstage MIDI Learn profile for Clone Hero actions: the game maps it natively, and a second mapping path would create duplicate inputs. Backstage's live MIDI test is read-only diagnostics.",
                 false, false, "Physical drum kit input is unverified.");
         }
         if (kind == ControllerKind.OtherController)
@@ -418,8 +422,10 @@ public static class ControllerCenterRules
             const string templateNote = "Assumed template from MidiProfileTemplates (Backstage); verify every note or CC in Clone Hero's input viewer with the physical device.";
             if (kind == ControllerKind.DrumKit)
             {
-                rows.Add(new ControllerMappingAdvice("Drum pads", "MIDI notes (drum-kit mapping)", "Clone Hero native MIDI drum mapping",
-                    "Clone Hero supports MIDI drum kits natively; exact drum note mapping is not verified by Backstage."));
+                rows.Add(new ControllerMappingAdvice("Drum pads and cymbals", "Detected by Quick Setup", "Clone Hero native MIDI drum mapping",
+                    "Verified: Clone Hero's built-in MIDI mapper maps e-kits with Quick Setup (snare, high tom, middle tom, low tom, kick, hi-hat, ride, crash), supports multiple notes per mapping and per-note velocity thresholds. Backstage adds no second mapping path, which would create duplicate inputs."));
+                rows.Add(new ControllerMappingAdvice("Start / Select from the kit", "Optional MIDI mapping in the game", "Menus",
+                    "Verified: the game's MIDI Settings Mappings menu can map a kit pad or cymbal to Start or Select; otherwise use a keyboard or controller on standby."));
             }
             else
             {
@@ -431,6 +437,8 @@ public static class ControllerCenterRules
                 rows.Add(new ControllerMappingAdvice("Practice / Restart / Back", "MIDI notes 77 / 78 / 79", "Practice / Restart / Back", templateNote));
                 rows.Add(new ControllerMappingAdvice("Whammy", "MIDI CC 1 and pitch bend", "Whammy axis", templateNote + " Dead zone 0.05."));
                 rows.Add(new ControllerMappingAdvice("Six-fret option", "MIDI note 65", "Sixth fret (six-fret template)", templateNote));
+                rows.Add(new ControllerMappingAdvice("Keyboard play (verified)", "Clone Hero default keys", "Frets, strum, menus",
+                    "Verified: the keyboard is Clone Hero's default controller (Green A, Red S, Yellow J, Blue K, Orange L, strum Up/Down arrows, Start/Pause Enter, Select/Star Power H, whammy ;); keyboard is player 1 only. Backstage recommends the game's own keyboard bindings and does not send keystrokes."));
                 rows.Add(new ControllerMappingAdvice("MIDI Learn", "Next Note On or CC", "Custom mapping",
                     "MIDI Learn captures the next Note On or CC; mappings are editable and can be imported or exported as JSON. Physical Nektar Impact LX25+ input is untested."));
             }

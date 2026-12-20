@@ -161,6 +161,114 @@ public class GhostMidiTests
     }
 
     [Fact]
+    public void Rapid_input_streams_are_processed_without_stuck_or_duplicate_notes()
+    {
+        var engine = new MidiPerformanceEngine();
+        engine.Devices.Connect("nano", "Nektar");
+        engine.AddProfile(new MidiProfile
+        {
+            Id = "p",
+            DeviceId = "nano",
+            Mappings =
+            {
+                new MidiMapping { Source = Source(MidiMessageKind.NoteOn, 0, 60), Action = PerformanceAction.Fret1 },
+                new MidiMapping { Source = Source(MidiMessageKind.NoteOn, 0, 61), Action = PerformanceAction.Fret2 },
+            },
+        });
+
+        long ms = 0;
+        int presses = 0, releases = 0;
+        for (var i = 0; i < 400; i++)
+        {
+            var note = (byte)(60 + (i & 1));
+            var kind = (i & 2) == 0 ? MidiMessageKind.NoteOn : MidiMessageKind.NoteOff;
+            var velocity = kind == MidiMessageKind.NoteOn ? (byte)(1 + (i % 100)) : (byte)0;
+            var events = engine.Process(new MidiEvent("nano", ms += 1, kind, 0, note, velocity));
+            presses += events.Count(e => e.Pressed);
+            releases += events.Count(e => !e.Pressed);
+        }
+
+        // 400 alternating messages in 200 press/release pairs: no duplicates, no stuck notes.
+        Assert.Equal(200, presses);
+        Assert.Equal(200, releases);
+        // A final strum-alike press leaves exactly one held note, not leftovers from the stream.
+        var held = engine.Process(new MidiEvent("nano", ms + 1, MidiMessageKind.NoteOn, 0, 60, 100));
+        Assert.Single(held);
+        var released = Assert.Single(engine.Process(new MidiEvent("nano", ms + 2, MidiMessageKind.NoteOff, 0, 60, 0)));
+        Assert.False(released.Pressed);
+    }
+
+    [Fact]
+    public void Sustained_note_keeps_working_across_whammy_movement_and_releases_cleanly()
+    {
+        var engine = new MidiPerformanceEngine();
+        engine.Devices.Connect("nano", "Nektar");
+        engine.AddProfile(new MidiProfile
+        {
+            Id = "p",
+            DeviceId = "nano",
+            Mappings =
+            {
+                new MidiMapping { Source = Source(MidiMessageKind.NoteOn, 0, 60), Action = PerformanceAction.Fret1 },
+                new MidiMapping { Source = Source(MidiMessageKind.ControlChange, 0, 1), Action = PerformanceAction.Whammy, DeadZone = 0.05 },
+            },
+        });
+
+        var pressed = Assert.Single(engine.Process(new MidiEvent("nano", 1, MidiMessageKind.NoteOn, 0, 60, 100)));
+        Assert.True(pressed.Pressed);
+        for (var value = 10; value <= 90; value += 10)
+        {
+            var whammy = Assert.Single(engine.Process(
+                new MidiEvent("nano", 10 + value, MidiMessageKind.ControlChange, 0, 1, value)));
+            Assert.True(whammy.IsContinuous);
+            Assert.Equal(PerformanceAction.Whammy, whammy.Action);
+        }
+        var released = Assert.Single(engine.Process(new MidiEvent("nano", 200, MidiMessageKind.NoteOff, 0, 60, 0)));
+        Assert.False(released.Pressed);
+    }
+
+    [Fact]
+    public void Simultaneous_notes_on_channels_and_devices_map_independently()
+    {
+        var engine = new MidiPerformanceEngine();
+        engine.Devices.Connect("nano", "Nektar");
+        engine.Devices.Connect("pad", "e-drum module");
+        engine.AddProfile(new MidiProfile
+        {
+            Id = "keys",
+            DeviceId = "nano",
+            Mappings =
+            {
+                new MidiMapping { Source = Source(MidiMessageKind.NoteOn, 0, 60), Action = PerformanceAction.Fret1 },
+                new MidiMapping { Source = Source(MidiMessageKind.NoteOn, 1, 60), Action = PerformanceAction.Fret2 },
+            },
+        });
+        engine.AddProfile(new MidiProfile
+        {
+            Id = "drums",
+            DeviceId = "pad",
+            Mappings = { new MidiMapping { Source = Source(MidiMessageKind.NoteOn, 9, 38), Action = PerformanceAction.Fret5 } },
+        });
+
+        var batch = new List<MidiActionEvent>();
+        batch.AddRange(engine.Process(new MidiEvent("nano", 1, MidiMessageKind.NoteOn, 0, 60, 100)));
+        batch.AddRange(engine.Process(new MidiEvent("nano", 2, MidiMessageKind.NoteOn, 1, 60, 100)));
+        batch.AddRange(engine.Process(new MidiEvent("pad", 3, MidiMessageKind.NoteOn, 9, 38, 127)));
+
+        Assert.Equal(3, batch.Count);
+        Assert.Equal(PerformanceAction.Fret1, batch[0].Action);
+        Assert.Equal(PerformanceAction.Fret2, batch[1].Action);
+        Assert.Equal(PerformanceAction.Fret5, batch[2].Action);
+        Assert.Equal("pad", batch[2].DeviceId);
+
+        // Disconnecting the drum module releases its held note; the keyboard notes stay held.
+        var releases = engine.Disconnect("pad");
+        var padRelease = Assert.Single(releases, r => !r.Pressed);
+        Assert.Equal(PerformanceAction.Fret5, padRelease.Action);
+        engine.Devices.Connect("pad", "e-drum module");
+    }
+
+    [Fact]
     public void Velocity_threshold_dead_zone_sensitivity_and_invert_are_applied()
     {
         var engine = new MidiPerformanceEngine();
