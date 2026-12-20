@@ -236,6 +236,7 @@ Repair helpers [PROPOSED]: preview first, backup affected files to `%LOCALAPPDAT
 - Verifies the downloaded package with its hash/signature as provided by Velopack's release metadata [ASSUMPTION: Velopack verifies package integrity; verify in Phase 1].
 - Release notes shown from the GitHub release body [PROPOSED].
 - Never updates Clone Hero by overwriting files; Clone Hero updates are a separate guided flow (§4.1).
+- Windows installation candidate: `.github/workflows/windows-candidate.yml` runs the full qualification gates (build, core tests, platform tests, dependency audit) on the exact commit, then packs a self-contained Windows installer with Velopack (`vpk pack`, id `Backstage`, channel `win`) and uploads it as a workflow artifact with a `SHA256SUMS.txt` manifest. It never publishes a GitHub Release or a feed update; a production release stays gated on completed qualification. The workflow has not run yet [EXPERIMENTAL; CI pending]. A coordinated two-app bootstrapper that also stages Pocket Remix Studio under its own licence is the next packaging step [PROPOSED].
 
 ### 4.11 Ghost Performer integration (selected)
 

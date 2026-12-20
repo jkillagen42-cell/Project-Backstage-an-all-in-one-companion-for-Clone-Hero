@@ -1,0 +1,71 @@
+name: Windows installation candidate
+
+# Builds a testable Windows installation candidate as a workflow ARTIFACT.
+# This never publishes a GitHub Release and never uploads to the release feed;
+# production releases stay gated on full qualification.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Candidate version (semver; must be higher than any installed version)'
+        required: false
+        default: '0.1.1'
+
+permissions:
+  contents: read
+
+jobs:
+  qualify:
+    # Qualification gates on the exact commit being packaged.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Restore
+        run: dotnet restore Backstage.sln
+      - name: Audit dependencies
+        run: dotnet list Backstage.sln package --vulnerable --include-transitive
+      - name: Build solution
+        run: dotnet build Backstage.sln --configuration Release --no-restore
+      - name: Run core tests
+        run: dotnet test tests/Backstage.Core.Tests/Backstage.Core.Tests.csproj --configuration Release --no-build --logger "console;verbosity=normal"
+      - name: Run Windows platform tests
+        run: dotnet test tests/Backstage.Platform.Tests/Backstage.Platform.Tests.csproj --configuration Release --no-build --logger "console;verbosity=normal"
+
+  candidate:
+    needs: qualify
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Publish self-contained app
+        run: dotnet publish src/Backstage.App/Backstage.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o publish
+      - name: Install Velopack CLI
+        run: dotnet tool update -g vpk || dotnet tool install -g vpk
+      - name: Pack installation candidate
+        run: >
+          vpk pack -u Backstage
+          -v ${{ github.event_name == 'workflow_dispatch' && inputs.version || '0.1.1' }}
+          -p publish -e Backstage.App.exe --channel win -o releases
+      - name: Generate SHA-256 manifest
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Path releases -File
+          $lines = foreach ($file in $files) {
+            $hash = (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($file.Name)"
+          }
+          $lines | Set-Content -Path releases/SHA256SUMS.txt -Encoding ascii
+          Get-Content releases/SHA256SUMS.txt
+      - name: Upload installation candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: backstage-windows-candidate
+          path: releases/
+          if-no-files-found: error
