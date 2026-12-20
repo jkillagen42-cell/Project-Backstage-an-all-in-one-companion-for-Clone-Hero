@@ -103,7 +103,14 @@ begin
   if CurStep = ssPostInstall then
   begin
     InstallExitCode := RunCoordinatedInstall();
-    if (InstallExitCode <> 0) and (InstallExitCode <> 3) then
+    if InstallExitCode = 3 then
+    begin
+      SuppressibleMsgBox('Backstage Studio was installed. Pocket Remix Studio was not installed because no'
+        + ' verifiable official package was available for it. The installer log names the reason:'
+        + #13#10 + InstallerLogPath(),
+        mbInformation, MB_OK, MB_OK);
+    end
+    else if InstallExitCode <> 0 then
     begin
       SuppressibleMsgBox('Backstage Studio could not be installed completely.' + #13#10#13#10
         + 'The installer rolled back what it had started, so nothing is left half-installed.'

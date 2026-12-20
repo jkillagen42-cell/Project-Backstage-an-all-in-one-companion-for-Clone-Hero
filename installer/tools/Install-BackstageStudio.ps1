@@ -233,6 +233,8 @@ try {
         $code = Install-PocketRemixPackage
         if ($code -eq 3) {
             Write-Log 'Pocket Remix Studio was skipped because no verified official package was available. Backstage Studio stays installed.'
+            Write-Log 'Backstage Studio installation finished successfully without the optional second application.'
+            exit 3
         }
         elseif ($code -ne 0) {
             Remove-BackstageIfInstalled -Reason 'the optional Pocket Remix Studio installation did not complete'
