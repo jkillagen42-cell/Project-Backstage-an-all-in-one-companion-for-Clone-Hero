@@ -221,7 +221,8 @@
                                         </StackPanel>
                                         <Button Grid.Column="1" Content="Run" VerticalAlignment="Center" Margin="10,0,0,0"
                                                 Command="{Binding DataContext.ApplyRepairCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                CommandParameter="{Binding}" Style="{StaticResource SmallButton}" />
+                                                CommandParameter="{Binding}" Style="{StaticResource SmallButton}"
+                                                AutomationProperties.Name="{Binding Title}" />
                                     </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -236,10 +237,10 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Grid Margin="0,4">
-                                        <Grid.ColumnDefinitions><ColumnDefinition Width="95" /><ColumnDefinition Width="210" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding Status}" Foreground="{StaticResource Gold}" FontWeight="Bold" />
-                                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" />
-                                        <TextBlock Grid.Column="2" Text="{Binding Detail}" />
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" MinWidth="95" /><ColumnDefinition Width="210" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Status}" Foreground="{StaticResource Gold}" FontWeight="Bold" TextWrapping="Wrap" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        <TextBlock Grid.Column="2" Text="{Binding Detail}" TextWrapping="Wrap" />
                                     </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -254,11 +255,11 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Grid Margin="0,5">
-                                        <Grid.ColumnDefinitions><ColumnDefinition Width="95" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding Status}" Foreground="{StaticResource Gold}" FontWeight="Bold" />
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" MinWidth="95" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Status}" Foreground="{StaticResource Gold}" FontWeight="Bold" TextWrapping="Wrap" />
                                         <StackPanel Grid.Column="1">
-                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
-                                            <TextBlock Text="{Binding Detail}" Foreground="{StaticResource CreamDim}" />
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding Detail}" Foreground="{StaticResource CreamDim}" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </Grid>
                                 </DataTemplate>
@@ -389,6 +390,22 @@
                         </WrapPanel>
                         <TextBlock Text="{Binding MidiEventText}" Foreground="{StaticResource Gold}" Margin="0,4,0,0" />
                         <TextBox Text="{Binding MidiProfileJson, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputBox}" AcceptsReturn="True" TextWrapping="Wrap" Height="130" Margin="0,8,0,0" AutomationProperties.Name="MIDI profile JSON" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Live MIDI input (real device)" Style="{StaticResource SectionHeader}" />
+                        <TextBlock Text="Lists the Windows MIDI input ports (winmm) and routes real Note On/Off, CC, pitch bend and program change messages through the MIDI engine. Nothing is written to the device; physical Nektar Impact LX25+ input and latency are unverified until tested." Foreground="{StaticResource CreamDim}" TextWrapping="Wrap" />
+                        <WrapPanel Margin="0,8,0,6">
+                            <Button Content="Refresh MIDI devices" Command="{Binding RefreshMidiPortsCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                            <Button Content="Start live MIDI test" Command="{Binding StartLiveMidiTestCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                            <Button Content="Stop live MIDI test" Command="{Binding StopLiveMidiTestCommand}" Style="{StaticResource SmallButton}" />
+                        </WrapPanel>
+                        <ComboBox ItemsSource="{Binding MidiPortNames}" SelectedItem="{Binding SelectedMidiPortName, Mode=TwoWay}"
+                                  Style="{StaticResource Combo}" HorizontalAlignment="Left" AutomationProperties.Name="Windows MIDI input device" />
+                        <TextBlock Text="{Binding MidiLiveStatus}" Margin="0,6,0,0" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding MidiEventText}" Foreground="{StaticResource Gold}" Margin="0,4,0,0" TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
 

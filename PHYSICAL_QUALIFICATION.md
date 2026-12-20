@@ -77,11 +77,15 @@ Statuses: PENDING / PASSED / FAILED / N-A (with reason).
 
 ## 11–13. Display
 
+The app now has nine sections: Home, Discover, My Library, Controller Center,
+Performance Session, Ghost Performer, Pocket Remix Studio, Settings and Update Centre.
+Walk through every one at each setting; the rows below are PENDING until then.
+
 | # | Test | Pass criteria | Status |
 | --- | --- | --- | --- |
-| 11.1 | 1080p UI | All eight sections readable, no clipped controls | PENDING |
-| 12.1 | 1440p UI | Same | PENDING |
-| 13.1 | Windows scaling 100 %/125 %/150 % | Same, including dialogs and file pickers | PENDING |
+| 11.1 | 1080p UI, all nine sections | Every section readable; no clipped or overlapping controls; all buttons reachable by keyboard (Tab order) and announced correctly by Narrator | PENDING |
+| 12.1 | 1440p UI, all nine sections | Same | PENDING |
+| 13.1 | Windows scaling 100 %/125 %/150 %, all nine sections | Same, including dialogs and file pickers; no truncated status columns | PENDING |
 
 ## 14–16. Installation
 

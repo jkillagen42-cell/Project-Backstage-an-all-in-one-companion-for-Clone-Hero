@@ -275,6 +275,7 @@ Rules:
 - Prefer the native Clone Hero v1.1+ path; show RB4InstrumentMapper with ViGEmBus only for Clone Hero older than 1.1 or when the user chooses the legacy path. Running the mapper beside Clone Hero v1.1 is untested [ASSUMPTION].
 - The Jaguar firmware version cannot be read from Windows with documented tools; the pairing and input test is the check. Backstage only opens the official instructions/download after confirmation and never runs `HmxGuitarFlashTool.exe`.
 - Every health result keeps "physical verification: unverified" separate from simulated results.
+- A "Live MIDI input (real device)" card runs the winmm live test against a chosen Windows MIDI port; every result keeps the simulated lab, the real-device path and physical verification separate. Repair-plan Run buttons announce the repair title to screen readers, and status columns wrap instead of clipping at higher display scaling [EXPERIMENTAL].
 
 ---
 
