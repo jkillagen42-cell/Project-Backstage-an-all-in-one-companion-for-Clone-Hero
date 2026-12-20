@@ -38,6 +38,16 @@ function Write-Log {
     } catch { }
 }
 
+function Invoke-HiddenProcess {
+    param([string]$FilePath, [string]$Arguments, [int]$TimeoutSeconds = 300)
+    $p = Start-Process -FilePath $FilePath -ArgumentList $Arguments -WindowStyle Hidden -PassThru
+    if (-not $p.WaitForExit($TimeoutSeconds * 1000)) {
+        try { $p.Kill() } catch { }
+        throw "The process did not finish within $TimeoutSeconds seconds: $FilePath $Arguments"
+    }
+    return $p.ExitCode
+}
+
 function Get-BackstageUninstallCommand {
     $key = Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue |
         Where-Object { $_.GetValue('DisplayName') -like '*Backstage*' } | Select-Object -First 1
@@ -70,8 +80,8 @@ function Remove-BackstageIfInstalled {
         }
         if ($arguments -notmatch '--uninstall') { $arguments = ($arguments + ' --uninstall').Trim() }
         if ($arguments -notmatch '--silent') { $arguments = ($arguments + ' --silent').Trim() }
-        $p = Start-Process -FilePath $exe -ArgumentList $arguments -WindowStyle Hidden -Wait -PassThru
-        Write-Log "Backstage uninstaller finished with exit code $($p.ExitCode)."
+        $exit = Invoke-HiddenProcess -FilePath $exe -Arguments $arguments -TimeoutSeconds 180
+        Write-Log "Backstage uninstaller finished with exit code $exit."
     } catch {
         Write-Log "Backstage rollback could not run: $($_.Exception.Message). Remove it from Apps & features."
     }
@@ -82,12 +92,12 @@ function Install-Backstage {
     $setup = Join-Path $PayloadDir 'BackstageSetup.exe'
     if (-not (Test-Path $setup)) { throw "The bundled Backstage setup is missing: $setup" }
     Write-Log "Installing Backstage from the bundled setup (per-user, no elevation)."
-    $p = Start-Process -FilePath $setup -ArgumentList '--silent' -WindowStyle Hidden -Wait -PassThru
-    Write-Log "Backstage setup exited with code $($p.ExitCode)."
-    if ($p.ExitCode -ne 0) { throw "Backstage setup failed with exit code $($p.ExitCode)." }
+    $exit = Invoke-HiddenProcess -FilePath $setup -Arguments '--silent' -TimeoutSeconds 600
+    Write-Log "Backstage setup exited with code $exit."
+    if ($exit -ne 0) { throw "Backstage setup failed with exit code $exit." }
+    $script:BackstageInstalled = $true
     $app = Join-Path $env:LOCALAPPDATA 'ProjectBackstage\current\Backstage.App.exe'
     if (-not (Test-Path $app)) { throw "Backstage did not install to the expected per-user location: $app" }
-    $script:BackstageInstalled = $true
     # A one-click installer may start the app; stop it so no file is locked while the rest runs.
     Get-Process -Name 'Backstage.App' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 
@@ -199,9 +209,9 @@ function Install-PocketRemixPackage {
             return 3
         }
         Write-Log 'Pocket Remix installer SHA-256 matches the official release; running its own installer silently.'
-        $p = Start-Process -FilePath $installer -ArgumentList '/S' -WindowStyle Hidden -Wait -PassThru
-        Write-Log "Pocket Remix installer exited with code $($p.ExitCode)."
-        if ($p.ExitCode -ne 0) { return 5 }
+        $exit = Invoke-HiddenProcess -FilePath $installer -Arguments '/S' -TimeoutSeconds 600
+        Write-Log "Pocket Remix installer exited with code $exit."
+        if ($exit -ne 0) { return 5 }
         $entry = Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue |
             Where-Object { $_.GetValue('DisplayName') -like '*Pocket Remix*' } | Select-Object -First 1
         if (-not $entry) {

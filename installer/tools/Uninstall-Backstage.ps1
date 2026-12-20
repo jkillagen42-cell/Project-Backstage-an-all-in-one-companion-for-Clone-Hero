@@ -49,8 +49,13 @@ if ($entry) {
             }
             if ($arguments -notmatch '--uninstall') { $arguments = ($arguments + ' --uninstall').Trim() }
             if ($arguments -notmatch '--silent') { $arguments = ($arguments + ' --silent').Trim() }
-            $p = Start-Process -FilePath $exe -ArgumentList $arguments -WindowStyle Hidden -Wait -PassThru
-            Write-Log "Backstage uninstaller finished with exit code $($p.ExitCode)."
+            $p = Start-Process -FilePath $exe -ArgumentList $arguments -WindowStyle Hidden -PassThru
+            if (-not $p.WaitForExit(180000)) {
+                try { $p.Kill() } catch { }
+                Write-Log 'The Backstage uninstaller did not finish within 180 seconds.'
+            } else {
+                Write-Log "Backstage uninstaller finished with exit code $($p.ExitCode)."
+            }
         } catch {
             Write-Log "Backstage uninstaller could not run: $($_.Exception.Message)."
         }
