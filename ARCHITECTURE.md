@@ -390,7 +390,7 @@ No other external network calls. No analytics, crash upload, ads or account serv
 - Unit tests for: INI parsing and safe key update, filter mapping, rate limiter and error mapping, archive path safety, `.sng` validation, folder naming and collisions, health rules, duplicate normalisation.
 - Contract tests against Chorus Encore with recorded sample responses (small, polite, run manually) [PROPOSED].
 - Manual hardware checks on the user's PC for adapter, sync, Clone Hero v1.1 mapping and diagnostics.
-- No automated UI browser/end-to-end tests in early phases unless they pay for themselves.
+- Automated UI section tests (`tests/Backstage.App.UiTests`, Windows-only, run in the CI Windows job): the real `MainWindow` is created on an STA thread at 1920×1080 and 2560×1440, every section template is switched in and measured (non-zero rendered size, section title present, buttons present), and every Button, ComboBox and TextBox must carry visible text or an automation name. Windows display scaling (100 %/125 %/150 %) and Narrator behaviour still need a physical check [EXPERIMENTAL].
 
 ---
 

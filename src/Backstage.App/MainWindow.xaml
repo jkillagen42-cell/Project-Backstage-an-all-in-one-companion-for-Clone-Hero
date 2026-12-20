@@ -23,7 +23,7 @@
         </Border>
 
         <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <ContentControl Content="{Binding}" AutomationProperties.Name="Section content">
+            <ContentControl x:Name="SectionHost" Content="{Binding}" AutomationProperties.Name="Section content">
                 <ContentControl.Style>
                     <Style TargetType="ContentControl">
                         <Setter Property="ContentTemplate" Value="{DynamicResource HomeTemplate}" />
@@ -539,7 +539,7 @@
                     <StackPanel>
                         <TextBlock Text="{Binding CurrentVersionText}" Style="{StaticResource SectionHeader}" />
                         <TextBlock Text="Update channel" />
-                        <ComboBox ItemsSource="{Binding Channels}" SelectedItem="{Binding UpdateChannel}" Style="{StaticResource Combo}" HorizontalAlignment="Left" Margin="0,4,0,10" />
+                        <ComboBox ItemsSource="{Binding Channels}" SelectedItem="{Binding UpdateChannel}" Style="{StaticResource Combo}" HorizontalAlignment="Left" Margin="0,4,0,10" AutomationProperties.Name="Update channel" />
                         <WrapPanel>
                             <Button Content="Check for updates" Command="{Binding UpdateCheckCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,0" />
                             <Button Content="Download and restart" Command="{Binding DownloadAndRestartCommand}" IsEnabled="{Binding HasUpdate}" Style="{StaticResource GoldButton}" Margin="0,0,8,0" />

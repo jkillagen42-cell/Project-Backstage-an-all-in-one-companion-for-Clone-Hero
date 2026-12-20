@@ -6,6 +6,11 @@ Versioning follows [Semantic Versioning](https://semver.org/); the experimental 
 
 ## [Unreleased]
 
+### Changed (automated 1080p/1440p section validation, 2026-12-20)
+- Added `tests/Backstage.App.UiTests`: an STA-thread UI test that creates the real `MainWindow` with the real view model at 1920×1080 and 2560×1440, walks all nine sections and asserts each template renders with non-zero size and its title, that buttons exist, and that every Button, ComboBox and TextBox carries visible text or an automation name. The CI Windows job now runs it (and reports failures as annotations). This automates the 1080p/1440p part of the controller-setup display validation; Windows display scaling (100 %/125 %/150 %) and Narrator behaviour still need a physical check and stay pending in `PHYSICAL_QUALIFICATION.md` rows 11–13.
+- Along the way the section content host got a stable `x:Name` (`SectionHost`) and the Update Centre channel picker got its missing automation name.
+- Verification: the test compiles and runs only in CI (pending on the next run) [UNVERIFIED].
+
 ### Changed (Controller Center keyboard and live MIDI, 2026-12-20)
 - Added the missing **Live MIDI input (real device)** card to the Controller Center: the `RefreshMidiPorts`, `StartLiveMidiTest` and `StopLiveMidiTest` commands and the Windows MIDI device picker existed in the view model since the 2026-12-19 live-MIDI work but had no UI, so a real MIDI keyboard could not be tested from the app. The card lists winmm input ports, routes real Note On/Off, CC, pitch bend and program change messages through the MIDI engine, and labels physical LX25+ input and latency unverified.
 - Keyboard and readability: each repair-plan Run button now announces the repair it runs (`AutomationProperties.Name` bound to the row title instead of a bare "Run"); the health-check and pairing-wizard status columns no longer use a fixed 95 px width, so `UNVERIFIED` and long statuses wrap instead of clipping at higher display scaling.

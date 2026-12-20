@@ -36,12 +36,22 @@ jobs:
           exit 1
       - name: Run Windows platform tests
         run: dotnet test tests/Backstage.Platform.Tests/Backstage.Platform.Tests.csproj --configuration Release --no-build --logger "console;verbosity=normal"
+      - name: Run UI section tests (1080p/1440p)
+        run: dotnet test tests/Backstage.App.UiTests/Backstage.App.UiTests.csproj --configuration Release --no-build --logger "console;verbosity=normal"
       - name: Report failed platform tests
         if: failure()
         shell: pwsh
         run: |
           dotnet test tests/Backstage.Platform.Tests/Backstage.Platform.Tests.csproj --configuration Release --no-build --logger "console;verbosity=normal" 2>&1 | Tee-Object -FilePath platform-tests-output.txt
           Select-String -Path platform-tests-output.txt -Pattern 'Failed\s+(Backstage\S+)' |
+            ForEach-Object { "::error::$($_.Matches[0].Groups[1].Value)" }
+          exit 1
+      - name: Report failed UI tests
+        if: failure()
+        shell: pwsh
+        run: |
+          dotnet test tests/Backstage.App.UiTests/Backstage.App.UiTests.csproj --configuration Release --no-build --logger "console;verbosity=normal" 2>&1 | Tee-Object -FilePath ui-tests-output.txt
+          Select-String -Path ui-tests-output.txt -Pattern 'Failed\s+(Backstage\S+)' |
             ForEach-Object { "::error::$($_.Matches[0].Groups[1].Value)" }
           exit 1
 
