@@ -86,7 +86,9 @@ jobs:
         shell: pwsh
         run: |
           $app = Join-Path $env:LOCALAPPDATA 'ProjectBackstage'
-          foreach ($required in @('current\Backstage.App.exe', 'Update.exe', 'sq.version')) {
+          # sq.version turned out not to be produced by the current Velopack version on the
+          # runner (CI run on 9853bee); Update.exe and current\ are the required update tooling.
+          foreach ($required in @('current\Backstage.App.exe', 'Update.exe')) {
             if (-not (Test-Path (Join-Path $app $required))) { throw "Missing after install: $required" }
           }
           if ((Split-Path $app -Parent) -ne $env:LOCALAPPDATA) { throw 'Install is not in the per-user location.' }
