@@ -204,8 +204,9 @@ public class ControllerCenterTests
 
         var drum = ControllerCenterRules.Evaluate(snapshot, ControllerKind.DrumKit);
         Assert.Equal(ControllerConnectionPath.NativeMidi, drum.Connection.Path);
-        Assert.Contains(drum.Mappings, m => m.Control == "Drum pads");
-        Assert.Contains("MIDI drum kits natively", drum.Connection.Detail);
+        Assert.Contains(drum.Mappings, m => m.Control == "Drum pads and cymbals");
+        Assert.Contains("built-in MIDI mapper", drum.Connection.Detail);
+        Assert.Contains("duplicate inputs", drum.Connection.Detail);
     }
 
     [Fact]

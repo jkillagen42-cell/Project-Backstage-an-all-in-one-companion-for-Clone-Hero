@@ -431,7 +431,10 @@ public sealed class MidiPerformanceEngine
             if (mapping.Bank != bank || !string.Equals(mapping.Source, source, StringComparison.Ordinal)) continue;
             if (!ModifierHeld(message.DeviceId, mapping.ModifierSource)) continue;
             if (message.Kind == MidiMessageKind.NoteOn && message.Data2 < Math.Clamp(mapping.VelocityThreshold, 0, 127)) continue;
-            var value = Scale(raw, mapping);
+            // Momentary presses honour the velocity threshold, not the axis dead zone: without
+            // this, a soft velocity 1–2 press (raw <= dead zone) was dropped entirely and the
+            // note never played or released. Dead zones stay on axes (CC and pitch bend).
+            var value = ScalePress(raw, mapping);
             if (value <= 0.0001) continue;
             var pressed = new MidiActionEvent(message.DeviceId, mapping.Action, mapping.Domain, value, true,
                 false, source, message.TimestampTicks, device.IsVirtual);
@@ -500,6 +503,14 @@ public sealed class MidiPerformanceEngine
         if (value <= deadZone) value = 0;
         else if (value >= 1 - deadZone) value = 1;
         else value = (value - deadZone) / (1 - 2 * deadZone);
+        return ScalePress(value, mapping);
+    }
+
+    /// <summary>Scales an already dead-zoned axis value or a momentary press value (no dead zone).</summary>
+    private static double ScalePress(double raw, MidiMapping mapping)
+    {
+        var value = Math.Clamp(raw, 0, 1);
+        if (mapping.Invert) value = 1 - value;
         value = Math.Clamp(value * (double.IsFinite(mapping.Sensitivity) ? mapping.Sensitivity : 1), 0, 1);
         var min = Math.Clamp(mapping.Min, 0, 1);
         var max = Math.Clamp(mapping.Max, 0, 1);
