@@ -36,6 +36,7 @@ These steps are based on official sources. Physical pairing and gameplay have no
 | [GHOST_PERFORMER.md](GHOST_PERFORMER.md) | Selected Ghost Performer architecture: local API, playback sync, MIDI routing, audio routing and virtual tests. |
 | [ROADMAP.md](ROADMAP.md) | Prioritised feature list and phased plan with exit criteria. |
 | [SECURITY.md](SECURITY.md) | Security rules, download checks, privacy, licensing table. |
+| [PHYSICAL_QUALIFICATION.md](PHYSICAL_QUALIFICATION.md) | The physical-hardware test checklist: every row is PENDING until run on the target PC. |
 | [CHANGELOG.md](CHANGELOG.md) | Changes to this repository. |
 | [AGENTS.md](AGENTS.md) | Rules for AI agents and contributors. |
 | [LICENSE](LICENSE) | GNU GPL v3.0. |

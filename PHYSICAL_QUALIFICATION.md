@@ -1,0 +1,100 @@
+# Physical qualification checklist
+
+Every item below is **PENDING** until it is performed on the real Windows 11 machine
+(Ryzen 9 5950X, RTX 3060 Ti 8 GB, 32 GB RAM). A passing CI run, simulated test or unit
+test never converts an item to PASSED. Record date, Backstage commit and Pocket Remix
+commit with each result. ISO dates; one result row per test.
+
+Statuses: PENDING / PASSED / FAILED / N-A (with reason).
+
+## 1. Rock Band 4 Fender Jaguar guitar
+
+| # | Test | Pass criteria | Status |
+| --- | --- | --- | --- |
+| 1.1 | Guitar powers on with fresh batteries | Xbox button light turns on | PENDING |
+| 1.2 | Pairs with the Xbox Wireless Adapter (adapter button first, then guitar sync) | Adapter and guitar lights go solid | PENDING |
+| 1.3 | Windows lists an `Xbox compatible game controller` after pairing | Device appears in Windows Settings | PENDING |
+| 1.4 | Clone Hero v1.1+ reads the Jaguar natively | Frets/strums register in Clone Hero input view without RB4InstrumentMapper | PENDING |
+| 1.5 | Firmware update need determined by the pairing/input test | Only updated if pairing fails; official tool used; decision recorded | PENDING |
+| 1.6 | Whammy, tilt and pickup switch travel and centre | Analog values behave in Clone Hero/`joy.cpl` | PENDING |
+
+## 2. Xbox Wireless Adapter for Windows
+
+| # | Test | Pass criteria | Status |
+| --- | --- | --- | --- |
+| 2.1 | Adapter detected by Backstage Diagnose and Repair | Controller Center reports Adapter OK with driver problem code 0 | PENDING |
+| 2.2 | Adapter survives a reboot and re-pairs | Guitar reconnects without re-pairing | PENDING |
+| 2.3 | Adapter never shows `XBOX ACC` | Light solid; if not, Xbox Accessories reset performed and re-tested | PENDING |
+
+## 3. Nektar Impact LX25+ keyboard
+
+| # | Test | Pass criteria | Status |
+| --- | --- | --- | --- |
+| 3.1 | USB enumeration | Windows MIDI lists the LX25+ in Backstage after Refresh MIDI devices | PENDING |
+| 3.2 | Live MIDI test: keys | Note On/Off events route through the MIDI engine | PENDING |
+| 3.3 | Live MIDI test: knobs/pads | CC events route; velocity threshold respected | PENDING |
+| 3.4 | Pitch bend and modulation | Pitch bend events route; modulation CC maps | PENDING |
+| 3.5 | MIDI Learn | A pressed key assigns the selected action and persists in `midi-profile.json` | PENDING |
+| 3.6 | Stuck-note cleanup | Holding a key and pulling the USB cable releases the note in Backstage | PENDING |
+| 3.7 | Measured latency | Key press to UI event measured (software estimate labelled as such, not end-to-end audio latency) | PENDING |
+
+## 4. Clone Hero
+
+| # | Test | Pass criteria | Status |
+| --- | --- | --- | --- |
+| 4.1 | Backstage launches Clone Hero | Game starts; no Clone Hero program file modified | PENDING |
+| 4.2 | Installed song appears and plays | Song list refreshes; chart loads | PENDING |
+| 4.3 | Jaguar input in gameplay | Frets/strums/whammy work in an actual song | PENDING |
+
+## 5. Pocket Remix Studio
+
+| # | Test | Pass criteria | Status |
+| --- | --- | --- | --- |
+| 5.1 | Desktop app found by Backstage | Pocket Remix section shows the exe path | PENDING |
+| 5.2 | Launch action | Backstage starts Pocket Remix; status reported | PENDING |
+| 5.3 | Automatic session discovery | Pocket Remix connects without manual address/token copy | PENDING |
+| 5.4 | Authentication | Requests succeed with the per-run token; wrong/missing token is rejected visibly | PENDING |
+| 5.5 | Sequencer/mixer/sampler usable while connected | No functional regression in Pocket Remix's own screens | PENDING |
+
+## 6. Simultaneous Backstage + Ghost Performer + Pocket Remix
+
+| # | Test | Pass criteria | Status |
+| --- | --- | --- | --- |
+| 6.1 | All three running together | No crash; event stream flows | PENDING |
+| 6.2 | Host restart | New token published; Pocket Remix reconnects after its restart | PENDING |
+| 6.3 | Client restart | Pocket Remix rediscovers the session | PENDING |
+| 6.4 | Route policy holds | One playback owner per output; duplicate playback flagged, not silent | PENDING |
+
+## 7–10. Input behaviour
+
+| # | Test | Pass criteria | Status |
+| --- | --- | --- | --- |
+| 7.1 | Duplicate input detection (guitar + MIDI same control) | Duplicates flagged in the Controller Center | PENDING |
+| 8.1 | Disconnect/reconnect (guitar) | Reconnects; profile restored; no stuck notes | PENDING |
+| 8.2 | Disconnect/reconnect (LX25+) | Same, on MIDI | PENDING |
+| 9.1 | Simultaneous guitar and MIDI input | No unintended duplicate inputs | PENDING |
+| 10.1 | Audio routing and duplicate-playback protection | Backstage/Pocket Remix playback ownership behaves as the route plan says | PENDING |
+
+## 11–13. Display
+
+| # | Test | Pass criteria | Status |
+| --- | --- | --- | --- |
+| 11.1 | 1080p UI | All eight sections readable, no clipped controls | PENDING |
+| 12.1 | 1440p UI | Same | PENDING |
+| 13.1 | Windows scaling 100 %/125 %/150 % | Same, including dialogs and file pickers | PENDING |
+
+## 14–16. Installation
+
+| # | Test | Pass criteria | Status |
+| --- | --- | --- | --- |
+| 14.1 | Clean install from the workflow artifact | `Setup.exe` installs, SHA-256 matches `SHA256SUMS.txt`, logs written | PENDING |
+| 14.2 | Installer failure leaves machine recoverable | Simulated failure (e.g. cancelled) leaves no broken shortcuts | PENDING |
+| 15.1 | Upgrade in place preserves data | Performance sessions, controller/MIDI profiles, config and library survive 0.1.0 → 0.1.1 | PENDING |
+| 15.2 | Rollback | Velopack rollback restores the previous version with data intact | PENDING |
+| 16.1 | Uninstall/reinstall preserves intended user data | `%LOCALAPPDATA%\Backstage` survives; songs untouched | PENDING |
+
+## Simulated-only evidence (already recorded)
+
+- Virtual hardware lab, controller rules, ghost/v1 host, session store, MIDI engine and
+  benchmark results: see `CHANGELOG.md` and the CI runs listed there. These are software
+  results and are never substitutes for the rows above.
