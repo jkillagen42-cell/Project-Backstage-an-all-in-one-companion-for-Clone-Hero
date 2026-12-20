@@ -25,6 +25,14 @@ public sealed partial class MainViewModel
     private MidiEventLog? _midiLog;
     private readonly DuplicateInputDetector _duplicateDetector = new();
     private readonly ControllerLatencyProbe _latencyProbe = new();
+    private MidiInputMonitor? _liveMidiMonitor;
+    private DispatcherTimer? _midiPollTimer;
+    private IReadOnlyList<WindowsMidiProbe.MidiInputDevice> _midiPorts = Array.Empty<WindowsMidiProbe.MidiInputDevice>();
+    private WindowsMidiProbe.MidiInputDevice? _selectedMidiPort;
+
+    public ObservableCollection<string> MidiPortNames { get; } = new();
+    [ObservableProperty] private string? selectedMidiPortName;
+    [ObservableProperty] private string midiLiveStatus = "Live MIDI test is stopped. Click Refresh MIDI devices to list Windows MIDI inputs.";
 
     private ControllerProfileStore ProfilesStore =>
         _controllerProfileStore ??= new ControllerProfileStore(BackstagePaths.ControllerProfilesFile);
@@ -316,6 +324,7 @@ public sealed partial class MainViewModel
     private void StopControllerCenterLive()
     {
         StopXInputTimer();
+        StopLiveMidiMonitor();
         _simLab = null;
         _simSession = null;
     }
@@ -817,12 +826,12 @@ public sealed partial class MainViewModel
         var message = new MidiEvent("sim-lx25", Environment.TickCount64, kind, channel, number, 100);
         var actionEvents = _midiLog is not null ? _midiLog.Process(engine, message) : engine.Process(message);
         var learned = "";
-        if (_midiLearn is not null && _midiLearn.TryLearn(message, out var mapping) && mapping is not null)
+        if (_midiLearn is not null && _midiLearn.TryLearn(message, out var learnedMapping) && learnedMapping is not null)
         {
             var existing = _midiProfile.Mappings.FirstOrDefault(m =>
-                m.Bank == 0 && string.Equals(m.Source, mapping.Source, StringComparison.Ordinal) && m.Action == mapping.Action);
-            if (existing is null) _midiProfile.Mappings.Add(mapping);
-            learned = " Learned " + message.SourceKey + " for " + mapping.Action + ".";
+                m.Bank == 0 && string.Equals(m.Source, learnedMapping.Source, StringComparison.Ordinal) && m.Action == learnedMapping.Action);
+            if (existing is null) _midiProfile.Mappings.Add(learnedMapping);
+            learned = " Learned " + message.SourceKey + " for " + learnedMapping.Action + ".";
             MidiProfileJson = MidiProfileCodec.Serialize(_midiProfile);
         }
 
@@ -882,6 +891,135 @@ public sealed partial class MainViewModel
         {
             MidiStatus = "Could not save MIDI profile: " + ex.Message;
         }
+    }
+
+    // ---------- Live MIDI input (real Windows MIDI ports, read-only) ----------
+
+    [RelayCommand]
+    private void RefreshMidiPorts()
+    {
+        _midiPorts = WindowsMidiProbe.ListInputs();
+        MidiPortNames.Clear();
+        foreach (var port in _midiPorts) MidiPortNames.Add(port.Name);
+        SelectedMidiPortName = _midiPorts.Count > 0 && string.IsNullOrWhiteSpace(SelectedMidiPortName)
+            ? _midiPorts[0].Name
+            : SelectedMidiPortName;
+        MidiLiveStatus = _midiPorts.Count == 0
+            ? "Windows MIDI listed no input devices. Connect the keyboard by USB, wait a few seconds, then refresh. Physical Nektar Impact LX25+ behavior is untested."
+            : "Windows MIDI lists: " + string.Join(", ", _midiPorts.Select(p => p.Name))
+              + ". Select one device and click Start live MIDI test. No MIDI data has been read yet.";
+    }
+
+    private WindowsMidiProbe.MidiInputDevice? FindSelectedMidiPort()
+    {
+        if (_midiPorts.Count == 0 && SelectedMidiPortName is { Length: > 0 })
+            RefreshMidiPorts();
+        return _midiPorts.FirstOrDefault(p => string.Equals(p.Name, SelectedMidiPortName, StringComparison.OrdinalIgnoreCase))
+            ?? (string.IsNullOrWhiteSpace(SelectedMidiPortName) ? null : _midiPorts.FirstOrDefault());
+    }
+
+    [RelayCommand]
+    private void StartLiveMidiTest()
+    {
+        StopLiveMidiMonitor();
+        var port = FindSelectedMidiPort();
+        if (port is null)
+        {
+            MidiLiveStatus = "Refresh MIDI devices and select one first. Physical Nektar Impact LX25+ input is untested.";
+            return;
+        }
+        try
+        {
+            var engine = EnsureMidiEngine();
+            _midiPorts = WindowsMidiProbe.ListInputs();
+            var monitor = MidiInputMonitor.Open(port);
+            monitor.Attach(engine, _ghostSession, _midiLearn);
+            _liveMidiMonitor = monitor;
+            MidiEventText = "";
+            MidiLiveStatus = "Live MIDI test running on \"" + port.Name + "\". Every message is routed through the MIDI engine and shown in the event text; physical MIDI input and latency are unverified.";
+            _midiPollTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(30) };
+            _midiPollTimer.Tick += (_, _) => PollLiveMidi();
+            _midiPollTimer.Start();
+        }
+        catch (Exception ex)
+        {
+            StopLiveMidiMonitor();
+            MidiLiveStatus = "Could not open the MIDI input: " + ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private void StopLiveMidiTest()
+    {
+        StopLiveMidiMonitor();
+        MidiLiveStatus = "Live MIDI test stopped. Held notes were released.";
+    }
+
+    private void StopLiveMidiMonitor()
+    {
+        if (_midiPollTimer is not null)
+        {
+            _midiPollTimer.Stop();
+            _midiPollTimer = null;
+        }
+        if (_liveMidiMonitor is not null)
+        {
+            _liveMidiMonitor.Dispose();
+            _liveMidiMonitor = null;
+        }
+    }
+
+    private void PollLiveMidi()
+    {
+        if (_liveMidiMonitor is null) return;
+        try
+        {
+            var engine = EnsureMidiEngine();
+            var monitor = _liveMidiMonitor;
+            var emitted = monitor.Pump(message =>
+            {
+                long ms = Environment.TickCount64;
+                var events = _midiLog is not null ? _midiLog.Process(engine, message) : engine.Process(message);
+                foreach (var a in events) ObserveDuplicateFromAction(a, ms);
+                return events;
+            });
+            if (emitted.Count == 0) return;
+            MidiEventText = string.Join(", ", emitted.Select(a => a.Action + (a.Pressed ? " on" : " off")
+                + (a.IsContinuous ? " " + a.Value.ToString("0.00") : "")));
+            if (_midiLearn is not null && !_midiLearn.IsArmed && _midiProfile is not null)
+                MidiProfileJson = MidiProfileCodec.Serialize(_midiProfile);
+        }
+        catch (Exception ex)
+        {
+            MidiLiveStatus = "Live MIDI test failed: " + ex.Message;
+            StopLiveMidiMonitor();
+        }
+    }
+
+    private void ObserveDuplicateFromAction(MidiActionEvent action, long ms)
+    {
+        SimulatedControl? control = action.Action switch
+        {
+            PerformanceAction.Fret1 => SimulatedControl.Green,
+            PerformanceAction.Fret2 => SimulatedControl.Red,
+            PerformanceAction.Fret3 => SimulatedControl.Yellow,
+            PerformanceAction.Fret4 => SimulatedControl.Blue,
+            PerformanceAction.Fret5 => SimulatedControl.Orange,
+            PerformanceAction.StrumUp => SimulatedControl.StrumUp,
+            PerformanceAction.StrumDown => SimulatedControl.StrumDown,
+            PerformanceAction.StarPower => SimulatedControl.StarPower,
+            PerformanceAction.Whammy => SimulatedControl.Whammy,
+            PerformanceAction.Tilt => SimulatedControl.Tilt,
+            PerformanceAction.Start => SimulatedControl.Start,
+            PerformanceAction.Select => SimulatedControl.Select,
+            PerformanceAction.Pause => SimulatedControl.Pause,
+            _ => null,
+        };
+        if (control is null) return;
+        var findings = _duplicateDetector.Observe(
+            new InputObservation("midi:" + action.DeviceId, control.Value, action.Pressed && !action.IsContinuous, ms, false, action.Value));
+        if (findings.Count > 0)
+            ControllerDuplicateText = string.Join(" ", findings.Select(f => f.Kind + ": " + f.Detail));
     }
 }
 

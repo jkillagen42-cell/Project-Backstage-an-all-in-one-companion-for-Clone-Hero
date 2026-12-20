@@ -28,7 +28,7 @@ public sealed partial class MainViewModel : ObservableObject
     public MainViewModel()
     {
         _config = _settings.Load();
-        Sections = new[] { "Home", "Discover", "My Library", "Controller Center", "Ghost Performer", "Settings", "Update Centre" };
+        Sections = new[] { "Home", "Discover", "My Library", "Controller Center", "Performance Session", "Ghost Performer", "Pocket Remix Studio", "Settings", "Update Centre" };
         SelectedSection = "Home";
         ControllerModels = new[]
         {
@@ -115,7 +115,9 @@ public sealed partial class MainViewModel : ObservableObject
         if (value == "My Library") _ = RefreshLibraryAsync();
         if (value == "Controller Center") { RefreshControllerCenter(); _ = DiagnoseControllerAsync(); }
         else { StopControllerCenterLive(); }
-        if (value == "Ghost Performer") RefreshGhostState();
+        if (value == "Ghost Performer") { RefreshGhostState(); RefreshGhostLocalEndpointInfo(); }
+        if (value == "Pocket Remix Studio") RefreshPocketRemixInfo();
+        if (value == "Session") RefreshSessionCenter();
         if (value == "Settings") RefreshSettingsBackups();
         if (value == "Update Centre" && UpdateStatus.Length == 0) UpdateStatus = "Press Check for updates to ask GitHub Releases for the newest version.";
     }

@@ -37,8 +37,14 @@
                             <DataTrigger Binding="{Binding SelectedSection}" Value="Controller Center">
                                 <Setter Property="ContentTemplate" Value="{DynamicResource ControllerTemplate}" />
                             </DataTrigger>
+                            <DataTrigger Binding="{Binding SelectedSection}" Value="Performance Session">
+                                <Setter Property="ContentTemplate" Value="{DynamicResource SessionTemplate}" />
+                            </DataTrigger>
                             <DataTrigger Binding="{Binding SelectedSection}" Value="Ghost Performer">
                                 <Setter Property="ContentTemplate" Value="{DynamicResource GhostTemplate}" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding SelectedSection}" Value="Pocket Remix Studio">
+                                <Setter Property="ContentTemplate" Value="{DynamicResource PocketRemixTemplate}" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding SelectedSection}" Value="Settings">
                                 <Setter Property="ContentTemplate" Value="{DynamicResource SettingsTemplate}" />
@@ -524,6 +530,84 @@
                         </WrapPanel>
                         <TextBlock Text="{Binding UpdateStatus}" Margin="0,10,0,0" />
                         <TextBlock Text="{Binding UpdateNotes}" Foreground="{StaticResource CreamDim}" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="SessionTemplate">
+            <StackPanel>
+                <TextBlock Text="Performance Session" Style="{StaticResource Title}" />
+                <TextBlock Text="One saved setup for the whole workstation: controller model, MIDI identity, audio routing policy, Ghost Performer start-up and Pocket Remix launch. Last-known device state is stored as history; current state is always re-checked." Style="{StaticResource Subtitle}" />
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Readiness right now" Style="{StaticResource SectionHeader}" />
+                        <ItemsControl ItemsSource="{Binding SessionReadyRows}" Margin="0,4,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Name}" Grid.Column="0" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding State}" Grid.Column="1" Foreground="{StaticResource CreamDim}" Margin="8,0,8,0" TextWrapping="Wrap" TextAlignment="Right" />
+                                        <TextBlock Text="{Binding Status}" Grid.Column="2" Foreground="{StaticResource Gold}" FontWeight="SemiBold" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding SessionReadinessSummary}" Foreground="{StaticResource CreamDim}" Margin="0,8,0,0" TextWrapping="Wrap" />
+                        <WrapPanel Margin="0,8,0,0">
+                            <Button Content="Re-check readiness" Command="{Binding RecheckSessionReadinessCommand}" Style="{StaticResource SmallButton}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Saved sessions" Style="{StaticResource SectionHeader}" />
+                        <ListBox ItemsSource="{Binding SessionPresetRows}" SelectedItem="{Binding SelectedSessionPreset, Mode=TwoWay}"
+                                 DisplayMemberPath="Display" Height="130" AutomationProperties.Name="Saved performance sessions" />
+                        <WrapPanel Margin="0,8,0,6">
+                            <Button Content="Apply selected" Command="{Binding ApplySessionPresetCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                            <Button Content="Duplicate" Command="{Binding DuplicateSessionPresetCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                            <Button Content="Delete" Command="{Binding DeleteSessionPresetCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                            <Button Content="Export…" Command="{Binding ExportSessionPresetCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                            <Button Content="Import…" Command="{Binding ImportSessionPresetCommand}" Style="{StaticResource SmallButton}" />
+                        </WrapPanel>
+                        <WrapPanel>
+                            <TextBlock Text="New session name" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBox Width="240" Text="{Binding NewSessionName, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputBox}" Margin="0,0,8,6" AutomationProperties.Name="New performance session name" />
+                            <Button Content="Save current setup as a session" Command="{Binding SaveSessionPresetCommand}" Style="{StaticResource GoldButton}" />
+                        </WrapPanel>
+                        <TextBlock Text="{Binding SessionStatus}" Margin="0,8,0,0" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="PocketRemixTemplate">
+            <StackPanel>
+                <TextBlock Text="Pocket Remix Studio" Style="{StaticResource Title}" />
+                <TextBlock Text="The sequencer, mixer, sampler and effects live in Pocket Remix Studio, a separate app with its own licence. Backstage coordinates discovery, authentication and launch; no source code crosses that boundary." Style="{StaticResource Subtitle}" />
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Desktop app" Style="{StaticResource SectionHeader}" />
+                        <TextBlock Text="{Binding PocketRemixStatus}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding PocketRemixDetail}" Foreground="{StaticResource CreamDim}" Margin="0,6,0,10" TextWrapping="Wrap" />
+                        <WrapPanel>
+                            <Button Content="Launch Pocket Remix Studio" Command="{Binding LaunchPocketRemixStudioCommand}" Style="{StaticResource GoldButton}" Margin="0,0,8,6" />
+                            <Button Content="Browse to PocketRemixStudio.exe…" Command="{Binding BrowsePocketRemixExecutableCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                            <Button Content="Re-check readiness" Command="{Binding RecheckSessionReadinessCommand}" Style="{StaticResource SmallButton}" />
+                        </WrapPanel>
+                        <TextBlock Text="{Binding SettingsPocketRemixPath, Mode=OneWay}" Foreground="{StaticResource CreamDim}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="How the connection works" Style="{StaticResource SectionHeader}" />
+                        <TextBlock TextWrapping="Wrap" Foreground="{StaticResource CreamDim}" Text="1. Backstage starts the Ghost Performer loopback API on 127.0.0.1 and writes %LOCALAPPDATA%\Backstage\ghost\session.json (base URL, host, token-file path, protocol ghost/v1).&#x0a;2. Pocket Remix Studio's desktop main process reads that record and hands the base URL and token to its renderer — no manual address or token copy, and nothing on a command line.&#x0a;3. Pocket Remix connects to the authenticated SSE event stream on its own.&#x0a;4. If the host restarts, it publishes a fresh record and token; restart Pocket Remix Studio to reconnect." />
+                        <TextBlock Text="Every automated connection path here is untested on the target machine until Pocket Remix Studio is installed and launched against Backstage. The browser PWA needs a manual address and token copy instead." Foreground="{StaticResource CreamDim}" Margin="0,8,0,0" TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
             </StackPanel>

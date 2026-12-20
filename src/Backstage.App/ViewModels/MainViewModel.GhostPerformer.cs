@@ -48,8 +48,16 @@ public sealed partial class MainViewModel
             _ghostHost = host;
             GhostHostUrl = host.BaseUrl;
             GhostTokenFileText = host.TokenFilePath ?? "(no token file)";
+
+            // Publish the session record so Pocket Remix Studio (and other local clients) can discover it automatically.
+            try
+            {
+                GhostSessionStore.Write(BackstagePaths.GhostSessionFile, host.TokenFilePath ?? "", host.BaseUrl);
+            }
+            catch { /* non-fatal for the host */ }
+
             GhostEventLog = "";
-            GhostStatus = "Loopback API running on 127.0.0.1 only. The clock is metadata-only until an anchor is sent; no physical audio capture adapter is built yet.";
+            GhostStatus = "Loopback API running on 127.0.0.1 only. The clock is metadata-only until an anchor is sent; no physical audio capture adapter is built yet. Pocket Remix Studio can now discover this session automatically.";
             RefreshGhostState();
         }
         catch (Exception ex)
@@ -83,6 +91,7 @@ public sealed partial class MainViewModel
         GhostTokenFileText = "";
         GhostStateJson = "";
         GhostRouteText = "";
+        try { GhostSessionStore.Delete(BackstagePaths.GhostSessionFile); } catch { }
     }
 
     private void OnGhostEventPublished(GhostApiEvent apiEvent)
@@ -218,11 +227,27 @@ public sealed partial class MainViewModel
         try
         {
             ControllerRepairRunner.OpenUrl(GhostPerformanceLinks.PocketRemixStudioPwa);
-            GhostStatus = "Opened Pocket Remix Studio's public PWA in your browser. It is a separate app; the loopback API is the only shared contract.";
+            GhostStatus = "Opened Pocket Remix Studio. When this loopback API is running, Pocket Remix's desktop app can discover it automatically through desktop:ghost-session; the browser PWA needs the address and token copied from the token file.";
         }
         catch (Exception ex)
         {
             GhostStatus = "Could not open Pocket Remix Studio: " + ex.Message;
         }
+    }
+
+    [ObservableProperty] private string ghostLocalEndpointInfo = "";
+
+    private void RefreshGhostLocalEndpointInfo()
+    {
+        var record = GhostSessionStore.Read(BackstagePaths.GhostSessionFile);
+        if (record is null)
+        {
+            GhostLocalEndpointInfo = "No published Ghost Performer session record. Start the loopback API to write "
+                + BackstagePaths.GhostSessionFile + ".";
+            return;
+        }
+        GhostLocalEndpointInfo = "Published session: " + record.BaseUrl
+            + " (host " + record.Host + ", token file " + record.TokenFile + "). "
+            + "Pocket Remix Studio's desktop shell reads this record through desktop:ghost-session and connects without a manual address or token copy.";
     }
 }

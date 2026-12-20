@@ -238,6 +238,8 @@ public sealed class BackstageConfig
     public string UpdateChannel { get; set; } = "stable";
     public DateTimeOffset? LastUpdateCheck { get; set; }
     public string? KnownGoodVersion { get; set; }
+    /// <summary>Chosen Pocket Remix Studio desktop executable, used by the Launch action.</summary>
+    public string? PocketRemixExecutable { get; set; }
 }
 
 public sealed class SettingsStore

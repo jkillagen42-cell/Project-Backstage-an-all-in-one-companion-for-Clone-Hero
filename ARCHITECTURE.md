@@ -244,7 +244,15 @@ See `GHOST_PERFORMER.md`. The selected option is independent applications that t
 - Playback position comes from audio correlation or onset anchors, then chart timing, manual tap and a clearly labelled metadata-only fallback. Clone Hero's `currentsong.txt` remains metadata only [CONFIRMED]. No game memory reads, injection, OCR or executable patching.
 - MIDI supports several connected inputs, editable JSON profiles with import/export, banks selected by program change, macros, momentary modifiers, MIDI Learn, virtual devices and reconnect profile restoration. Live performance controls and Clone Hero controls stay in separate domains. [EXPERIMENTAL]
 - Audio routing allows one playback owner per output and flags duplicate playback, loopback feedback and summed-peak clipping. Original stems and preloaded song data come first; Demucs stays optional. [EXPERIMENTAL]
-- The loopback API host (`GhostApiHost`, `GhostApiClient`), per-run token file, event stream, CLI `ghost-host` and the Backstage Ghost Performer screen are built in the code draft [EXPERIMENTAL; CI pending]. The Windows/Linux audio capture adapters and the Pocket Remix Studio ghost/v1 client are not built yet. Physical hardware, Clone Hero gameplay and target-PC audio latency remain unverified.
+- The loopback API host (`GhostApiHost`, `GhostApiClient`), per-run token file, event stream, CLI `ghost-host` and the Backstage Ghost Performer screen are built in the code draft [EXPERIMENTAL]. When the host starts it publishes a discovery record (`GhostSessionStore.Write` → `%LOCALAPPDATA%\Backstage\ghost\session.json`, protocol `ghost/v1`, base URL, host name, token-file path, `StartedAtUnixMs`; loopback base URL enforced, atomic write) and removes it on stop. Pocket Remix Studio's desktop shell (from version with `desktop:ghost-session`) reads that record and its token file itself, so no address or token is copied manually and no token reaches a command line [EXPERIMENTAL; untested against the real desktop shell until it is installed]. The Windows/Linux audio capture adapters are not built yet. Physical hardware, Clone Hero gameplay and target-PC audio latency remain unverified.
+
+### 4.11a Pocket Remix Studio section (coordinated launch)
+
+A dedicated section finds the Pocket Remix Studio desktop app (saved `config.json` `PocketRemixExecutable` path first, then the known default install locations), explains the discovery flow and offers one Launch action: it starts the loopback API if needed, republishes the session record and starts the exe. Backstage never launches a token on a command line and never installs Pocket Remix from here [EXPERIMENTAL; untested until the desktop app is installed on the target machine].
+
+### 4.13 Performance Session
+
+One saved preset stands for the whole workstation setup: session name, controller model and connection path, controller and MIDI profile ids, Windows MIDI device identity (`winmm` device key), auto-reconnect preference, audio input and output ids, routing policy (`single-owner`), duplicate-playback protection, user latency offset (a user value, never a measured one), Ghost Performer auto-start, Pocket Remix launch target and integration preference, Clone Hero target path, free notes and a last-known-device list that is always stale history [EXPERIMENTAL]. `PerformanceSessionCodec` (JSON with enum converter, legacy-JSON migration with defaults) and `PerformanceSessionStore` (`%LOCALAPPDATA%\Backstage\sessions\presets.json`; atomic write, corrupt-file backup) are in `Backstage.Core/UnifiedSession.cs` with tests in `UnifiedSessionTests`. The section shows a live readiness list: loopback API, published session record, adapter, winmm MIDI inputs, Clone Hero install, Pocket Remix install and a permanent "controller input: UNVERIFIED" row.
 
 ### 4.12 Controller Center (unified)
 
@@ -277,8 +285,11 @@ Rules:
   controllers\
     profiles.json             saved controller profiles (kind, path, auto-reconnect)
     midi-profile.json         saved MIDI Learn profile (assumed templates and edits)
+  sessions\
+    presets.json              saved Performance Session presets (whole-workstation setups)
   ghost\
     token                     per-run loopback API token (user-only; removed on stop)
+    session.json              published discovery record (base URL, host, token-file path)
   logs\                       rolling local logs (no telemetry, auto-pruned)
   cache\
     search\                   cached source results (expiring)
