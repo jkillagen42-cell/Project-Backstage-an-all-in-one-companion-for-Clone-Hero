@@ -40,7 +40,7 @@ public sealed class MidiInputPort : IDisposable
             int data2 = (int)((data >> 16) & 0xFF);
             var parsed = DecodeMessage(status, data1, data2);
             if (parsed is null) return;
-            onMessage(parsed.Value with { DeviceId = DeviceKey, TimestampTicks = Environment.TickCount64 });
+            onMessage(parsed with { DeviceId = DeviceKey, TimestampTicks = Environment.TickCount64 });
         };
         var flags = CallbackFunction | StatusFiveBytes | (int)IgnoreNoData;
         var result = midiInOpen(out _handle, deviceId, _callback, IntPtr.Zero, flags);

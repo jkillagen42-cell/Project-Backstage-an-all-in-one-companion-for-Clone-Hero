@@ -3,13 +3,17 @@ name: Windows installation candidate
 # Builds a testable Windows installation candidate as a workflow ARTIFACT.
 # This never publishes a GitHub Release and never uploads to the release feed;
 # production releases stay gated on full qualification.
+#
+# The pack id (ProjectBackstage) must match VelopackUpdateService.AppId in
+# src/Backstage.Platform/VelopackUpdateService.cs, or the installed copy
+# would not be detected as installed and in-place updates would not work.
 on:
   push:
     branches: [main]
   workflow_dispatch:
     inputs:
       version:
-        description: 'Candidate version (semver; must be higher than any installed version)'
+        description: 'Candidate version (semver, 3 parts; must be higher than any installed version)'
         required: false
         default: '0.1.1'
 
@@ -39,6 +43,8 @@ jobs:
   candidate:
     needs: qualify
     runs-on: windows-latest
+    env:
+      PACK_ID: ProjectBackstage
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -48,24 +54,99 @@ jobs:
         run: dotnet publish src/Backstage.App/Backstage.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o publish
       - name: Install Velopack CLI
         run: dotnet tool update -g vpk || dotnet tool install -g vpk
-      - name: Pack installation candidate
+      - name: Pack v0.1.0 full release (for the update/downgrade path)
+        run: vpk pack --packId $env:PACK_ID --packVersion 0.1.0 --packDir publish --mainExe Backstage.App.exe --packTitle Backstage --channel win --outputDir releases-old
+      - name: Pack the candidate full release
         run: >
-          vpk pack -u Backstage
-          -v ${{ github.event_name == 'workflow_dispatch' && inputs.version || '0.1.1' }}
-          -p publish -e Backstage.App.exe --channel win -o releases
+          vpk pack --packId $env:PACK_ID
+          --packVersion ${{ github.event_name == 'workflow_dispatch' && inputs.version || '0.1.1' }}
+          --packDir publish --mainExe Backstage.App.exe --packTitle Backstage
+          --channel win --outputDir releases
+
+      # --- Clean, non-admin install of v0.1.0, then in-place upgrade, then downgrade ---
+      # Velopack's Windows Setup is a one-click per-user installer: it extracts to
+      # %LocalAppData%\{packId} with current\, Update.exe and sq.version, and needs no elevation.
+      - name: Seed Backstage user data before any install
+        shell: pwsh
+        run: |
+          $data = Join-Path $env:LOCALAPPDATA 'Backstage'
+          New-Item -ItemType Directory -Force -Path $data | Out-Null
+          Set-Content -Path (Join-Path $data 'config.json') -Value '{"Version":1,"GuitarModel":"Jaguar","UpdateChannel":"stable"}'
+          Set-Content -Path (Join-Path $data 'update-marker.txt') -Value 'user-data-survival-marker'
+      - name: Clean install v0.1.0 (silent, per-user)
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem releases-old/*-Setup.exe | Select-Object -First 1
+          if (-not $setup) { throw 'No Setup.exe was produced by vpk pack.' }
+          $p = Start-Process -FilePath $setup.FullName -ArgumentList '--silent' -PassThru -Wait
+          # The one-click installer may start the app; stop it so nothing locks the install dir.
+          Get-Process -Name 'Backstage.App' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) { throw "Setup.exe exited with $($p.ExitCode)." }
+      - name: Verify clean install layout (per-user, update tooling, uninstall entry)
+        shell: pwsh
+        run: |
+          $app = Join-Path $env:LOCALAPPDATA 'ProjectBackstage'
+          foreach ($required in @('current\Backstage.App.exe', 'Update.exe', 'sq.version')) {
+            if (-not (Test-Path (Join-Path $app $required))) { throw "Missing after install: $required" }
+          }
+          if ((Split-Path $app -Parent) -ne $env:LOCALAPPDATA) { throw 'Install is not in the per-user location.' }
+          $uninstall = Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue |
+            Where-Object { $_.GetValue('DisplayName') -like '*Backstage*' }
+          if (-not $uninstall) { throw 'No per-user uninstall entry was registered.' }
+          Write-Host "Uninstall entry: $($uninstall.GetValue('DisplayName')) -> $($uninstall.GetValue('UninstallString'))"
+      - name: Upgrade in place to the candidate version
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem releases/*-Setup.exe | Select-Object -First 1
+          $p = Start-Process -FilePath $setup.FullName -ArgumentList '--silent' -PassThru -Wait
+          Get-Process -Name 'Backstage.App' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) { throw "Upgrade Setup.exe exited with $($p.ExitCode)." }
+      - name: Verify the upgrade and that user data survived
+        shell: pwsh
+        run: |
+          $app = Join-Path $env:LOCALAPPDATA 'ProjectBackstage'
+          if (-not (Test-Path (Join-Path $app 'current\Backstage.App.exe'))) { throw 'current\Backstage.App.exe missing after upgrade.' }
+          $data = Join-Path $env:LOCALAPPDATA 'Backstage'
+          if (-not (Test-Path (Join-Path $data 'update-marker.txt'))) { throw 'Backstage user data did not survive the upgrade.' }
+          $versions = (Get-ChildItem $app -Directory -Filter 'app-*').Name -join ', '
+          Write-Host "Installed version dirs after upgrade: $versions"
+      - name: Downgrade back to v0.1.0 with the older installer
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem releases-old/*-Setup.exe | Select-Object -First 1
+          $p = Start-Process -FilePath $setup.FullName -ArgumentList '--silent' -PassThru -Wait
+          Get-Process -Name 'Backstage.App' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) { throw "Downgrade Setup.exe exited with $($p.ExitCode)." }
+      - name: Verify the downgrade and that user data survived
+        shell: pwsh
+        run: |
+          $app = Join-Path $env:LOCALAPPDATA 'ProjectBackstage'
+          if (-not (Test-Path (Join-Path $app 'current\Backstage.App.exe'))) { throw 'current\Backstage.App.exe missing after downgrade.' }
+          $data = Join-Path $env:LOCALAPPDATA 'Backstage'
+          if (-not (Test-Path (Join-Path $data 'update-marker.txt'))) { throw 'Backstage user data did not survive the downgrade.' }
+          $config = Get-Content (Join-Path $data 'config.json') -Raw
+          if ($config -notlike '*Jaguar*') { throw 'config.json content was lost.' }
+          $versions = (Get-ChildItem $app -Directory -Filter 'app-*').Name -join ', '
+          Write-Host "Installed version dirs after downgrade: $versions"
+
+      # Checksums only for the assets this job actually built.
       - name: Generate SHA-256 manifest
         shell: pwsh
         run: |
-          $files = Get-ChildItem -Path releases -File
-          $lines = foreach ($file in $files) {
-            $hash = (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-            "$hash  $($file.Name)"
+          $lines = foreach ($dir in @('releases', 'releases-old')) {
+            foreach ($file in Get-ChildItem -Path $dir -File) {
+              $hash = (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+              "$hash  $dir/$($file.Name)"
+            }
           }
-          $lines | Set-Content -Path releases/SHA256SUMS.txt -Encoding ascii
-          Get-Content releases/SHA256SUMS.txt
+          $lines | Set-Content -Path SHA256SUMS.txt -Encoding ascii
+          Get-Content SHA256SUMS.txt
       - name: Upload installation candidate
         uses: actions/upload-artifact@v4
         with:
           name: backstage-windows-candidate
-          path: releases/
+          path: |
+            releases/
+            releases-old/
+            SHA256SUMS.txt
           if-no-files-found: error

@@ -114,6 +114,7 @@ public class UnifiedSessionTests
             store.Save(ValidPreset());
 
             var duplicate = ValidPreset();
+            duplicate.Id = "s2";
             duplicate.Name = "Jaguar rig (copy)";
             store.Save(duplicate);
             Assert.Equal(2, store.Presets.Count);

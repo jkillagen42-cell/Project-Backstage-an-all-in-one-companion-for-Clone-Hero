@@ -70,9 +70,23 @@ public sealed class VelopackUpdateService
             var mgr = new UpdateManager(Source());
             var info = await mgr.CheckForUpdatesAsync().ConfigureAwait(false);
             if (info is null) return new UpdateApplyResult(false, "No update is available.");
+
+            // Record the update attempt so an abrupt termination during the restart is detected
+            // on the next startup. Journaling problems must never block the update itself.
+            var currentVersion = mgr.CurrentVersion?.ToString();
+            var targetVersion = info.TargetFullRelease.Version.ToString();
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(currentVersion))
+                    UpdateRecovery.Begin(BackstagePaths.DataRoot, currentVersion, targetVersion);
+            }
+            catch { /* journaling is best-effort */ }
+
             await mgr.DownloadUpdatesAsync(info, progress, ct).ConfigureAwait(false);
             if (!ct.IsCancellationRequested)
             {
+                try { if (!string.IsNullOrWhiteSpace(currentVersion)) UpdateRecovery.MarkApplying(BackstagePaths.DataRoot); }
+                catch { /* journaling is best-effort */ }
                 mgr.ApplyUpdatesAndRestart(info.TargetFullRelease);
                 return new UpdateApplyResult(true, $"Restarting to {info.TargetFullRelease.Version}.");
             }
@@ -104,7 +118,14 @@ public sealed class VelopackUpdateService
             var options = new UpdateOptions { AllowVersionDowngrade = true, ExplicitChannel = null };
             var downgradeMgr = new UpdateManager(Source(), options);
             var info = new UpdateInfo(previous, isDowngrade: true);
+            try
+            {
+                UpdateRecovery.Begin(BackstagePaths.DataRoot, current.ToString(), previous.Version.ToString(), isRollback: true);
+            }
+            catch { /* journaling is best-effort */ }
             await downgradeMgr.DownloadUpdatesAsync(info, progress, ct).ConfigureAwait(false);
+            try { UpdateRecovery.MarkApplying(BackstagePaths.DataRoot); }
+            catch { /* journaling is best-effort */ }
             downgradeMgr.ApplyUpdatesAndRestart(previous);
             return new UpdateApplyResult(true, $"Rolling back to {previous.Version}.");
         }

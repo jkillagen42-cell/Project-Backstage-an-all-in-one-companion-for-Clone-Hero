@@ -26,8 +26,24 @@ jobs:
         run: dotnet build Backstage.sln --configuration Release --no-restore
       - name: Run core tests
         run: dotnet test tests/Backstage.Core.Tests/Backstage.Core.Tests.csproj --configuration Release --no-build --logger "console;verbosity=normal"
+      - name: Report failed core tests
+        if: failure()
+        shell: pwsh
+        run: |
+          dotnet test tests/Backstage.Core.Tests/Backstage.Core.Tests.csproj --configuration Release --no-build --logger "console;verbosity=normal" 2>&1 | Tee-Object -FilePath core-tests-output.txt
+          Select-String -Path core-tests-output.txt -Pattern 'Failed\s+(Backstage\S+)' |
+            ForEach-Object { "::error::$($_.Matches[0].Groups[1].Value)" }
+          exit 1
       - name: Run Windows platform tests
         run: dotnet test tests/Backstage.Platform.Tests/Backstage.Platform.Tests.csproj --configuration Release --no-build --logger "console;verbosity=normal"
+      - name: Report failed platform tests
+        if: failure()
+        shell: pwsh
+        run: |
+          dotnet test tests/Backstage.Platform.Tests/Backstage.Platform.Tests.csproj --configuration Release --no-build --logger "console;verbosity=normal" 2>&1 | Tee-Object -FilePath platform-tests-output.txt
+          Select-String -Path platform-tests-output.txt -Pattern 'Failed\s+(Backstage\S+)' |
+            ForEach-Object { "::error::$($_.Matches[0].Groups[1].Value)" }
+          exit 1
 
   core-linux:
     runs-on: ubuntu-latest
@@ -40,3 +56,11 @@ jobs:
         run: dotnet restore tests/Backstage.Core.Tests/Backstage.Core.Tests.csproj
       - name: Run portable core tests
         run: dotnet test tests/Backstage.Core.Tests/Backstage.Core.Tests.csproj --configuration Release --logger "console;verbosity=normal"
+      - name: Report failed core tests
+        if: failure()
+        shell: pwsh
+        run: |
+          dotnet test tests/Backstage.Core.Tests/Backstage.Core.Tests.csproj --configuration Release --no-build --logger "console;verbosity=normal" 2>&1 | Tee-Object -FilePath core-tests-output.txt
+          Select-String -Path core-tests-output.txt -Pattern 'Failed\s+(Backstage\S+)' |
+            ForEach-Object { "::error::$($_.Matches[0].Groups[1].Value)" }
+          exit 1

@@ -1,11 +1,20 @@
+using System.Reflection;
 using System.Windows;
+using Backstage.Core;
 using Velopack;
 
 namespace Backstage.App;
 
+/// <summary>The startup recovery result, read by the Update Centre when the app has started.</summary>
+public static class UpdateStartupReport
+{
+    public static UpdateRecoveryResult? Last { get; set; }
+}
+
 /// <summary>
 /// Entry point. Calls VelopackApp.Build().Run() before WPF starts so Velopack can handle
-/// install/update hooks. Referenced by &lt;StartupObject&gt; in the csproj.
+/// install/update hooks, then consults the update journal so an interrupted update, rollback
+/// or unverified version is reported on startup instead of being silently ignored.
 /// </summary>
 public static class Program
 {
@@ -13,6 +22,16 @@ public static class Program
     public static void Main(string[] args)
     {
         VelopackApp.Build().Run();
+        try
+        {
+            var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.1.0";
+            UpdateStartupReport.Last = UpdateRecovery.CompleteStartup(BackstagePaths.DataRoot, version);
+        }
+        catch
+        {
+            // A journaling problem must never stop the app from starting.
+            UpdateStartupReport.Last = null;
+        }
         var app = new App();
         app.InitializeComponent();
         app.Run();

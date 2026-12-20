@@ -119,7 +119,10 @@ public sealed partial class MainViewModel : ObservableObject
         if (value == "Pocket Remix Studio") RefreshPocketRemixInfo();
         if (value == "Session") RefreshSessionCenter();
         if (value == "Settings") RefreshSettingsBackups();
-        if (value == "Update Centre" && UpdateStatus.Length == 0) UpdateStatus = "Press Check for updates to ask GitHub Releases for the newest version.";
+        if (value == "Update Centre" && UpdateStatus.Length == 0)
+            UpdateStatus = UpdateStartupReport.Last is { } startup && startup.Outcome != UpdateStartupOutcome.Normal
+                ? startup.Message
+                : "Press Check for updates to ask GitHub Releases for the newest version.";
     }
 
     partial void OnSelectedControllerModelChanged(string value)
