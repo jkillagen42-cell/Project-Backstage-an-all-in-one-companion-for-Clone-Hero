@@ -405,6 +405,25 @@ public sealed class PerformanceBridgeTests : IDisposable
         using var raw = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
         var unauth = await raw.GetAsync(host.BaseUrl + "/ghost/v1/perform/audio/" + song.SongId + "/guitar");
         Assert.Equal(HttpStatusCode.Unauthorized, unauth.StatusCode);
+
+        // Electron (prs://app) and loopback browser pages need CORS preflight and response headers.
+        using var preflight = new HttpRequestMessage(HttpMethod.Options, host.BaseUrl + "/ghost/v1/perform/audio/" + song.SongId + "/guitar");
+        preflight.Headers.TryAddWithoutValidation("Origin", "prs://app");
+        preflight.Headers.TryAddWithoutValidation("Access-Control-Request-Method", "GET");
+        preflight.Headers.TryAddWithoutValidation("Access-Control-Request-Headers", "x-ghost-token");
+        using var preflightResponse = await raw.SendAsync(preflight);
+        Assert.Equal(HttpStatusCode.NoContent, preflightResponse.StatusCode);
+        Assert.Equal("*", preflightResponse.Headers.GetValues("Access-Control-Allow-Origin").Single());
+        Assert.Contains("X-Ghost-Token", string.Join(",", preflightResponse.Headers.GetValues("Access-Control-Allow-Headers")), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("GET", string.Join(",", preflightResponse.Headers.GetValues("Access-Control-Allow-Methods")));
+        using var corsAudio = new HttpRequestMessage(HttpMethod.Get, host.BaseUrl + "/ghost/v1/perform/audio/" + song.SongId + "/guitar");
+        corsAudio.Headers.Add("X-Ghost-Token", host.Token);
+        corsAudio.Headers.TryAddWithoutValidation("Origin", "prs://app");
+        using var corsAudioResponse = await raw.SendAsync(corsAudio);
+        Assert.Equal(HttpStatusCode.OK, corsAudioResponse.StatusCode);
+        Assert.Equal("*", corsAudioResponse.Headers.GetValues("Access-Control-Allow-Origin").Single());
+        Assert.Equal(Bytes(701, 22), await corsAudioResponse.Content.ReadAsByteArrayAsync());
+
         using var rawAuthorized = new HttpRequestMessage(HttpMethod.Get, host.BaseUrl + "/ghost/v1/perform/audio/" + song.SongId + "/..%2Fsong");
         rawAuthorized.Headers.Add("X-Ghost-Token", host.Token);
         var traversal = await raw.SendAsync(rawAuthorized);
@@ -444,6 +463,14 @@ public sealed class PerformanceBridgeTests : IDisposable
         };
         badMode.Headers.Add("X-Ghost-Token", host.Token);
         Assert.Equal(HttpStatusCode.BadRequest, (await raw.SendAsync(badMode)).StatusCode);
+
+        // State and SSE responses also carry the CORS header for browser/Electron clients.
+        using var corsState = new HttpRequestMessage(HttpMethod.Get, host.BaseUrl + "/ghost/v1/state");
+        corsState.Headers.Add("Authorization", "Bearer " + host.Token);
+        corsState.Headers.TryAddWithoutValidation("Origin", "prs://app");
+        using var corsStateResponse = await raw.SendAsync(corsState);
+        Assert.Equal(HttpStatusCode.OK, corsStateResponse.StatusCode);
+        Assert.Equal("*", corsStateResponse.Headers.GetValues("Access-Control-Allow-Origin").Single());
 
         // SSE clients receive a performance event after a state change (the host publishes it).
         Assert.True(host.AuthenticatedRequestCount > 0);

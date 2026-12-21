@@ -187,6 +187,14 @@ public sealed class GhostApiHost : IAsyncDisposable
                     await WriteJsonAsync(stream, 400, Error("Bad request."), ct);
                     return;
                 }
+                // Browser and Electron renderers (prs://app, loopback test pages) send a CORS
+                // preflight before requests that carry X-Ghost-Token. Preflights never carry the
+                // token and receive no data; every real route still requires the per-run token.
+                if (request.Method == "OPTIONS")
+                {
+                    await WritePreflightAsync(stream, ct);
+                    return;
+                }
                 if (!IsAuthorized(request))
                 {
                     await WriteJsonAsync(stream, 401, Error("A valid per-run token is required: Authorization: Bearer <token> or X-Ghost-Token."), ct);
@@ -367,6 +375,7 @@ public sealed class GhostApiHost : IAsyncDisposable
                 + "Content-Type: " + content.ContentType + "\r\n"
                 + "Content-Length: " + content.Length + "\r\n"
                 + "Cache-Control: no-store\r\n"
+                + "Access-Control-Allow-Origin: *\r\n"
                 + "Connection: close\r\n"
                 + "X-Ghost-Protocol: " + Protocol + "\r\n\r\n";
             await stream.WriteAsync(Encoding.ASCII.GetBytes(head), ct);
@@ -641,6 +650,7 @@ public sealed class GhostApiHost : IAsyncDisposable
             "HTTP/1.1 200 OK\r\n"
             + "Content-Type: text/event-stream; charset=utf-8\r\n"
             + "Cache-Control: no-cache\r\n"
+            + "Access-Control-Allow-Origin: *\r\n"
             + "Connection: keep-alive\r\n"
             + "X-Ghost-Protocol: " + Protocol + "\r\n\r\n";
         await stream.WriteAsync(Encoding.UTF8.GetBytes(headers), ct);
@@ -713,10 +723,27 @@ public sealed class GhostApiHost : IAsyncDisposable
             "HTTP/1.1 " + status + " " + reason + "\r\n"
             + "Content-Type: application/json; charset=utf-8\r\n"
             + "Content-Length: " + body.Length + "\r\n"
+            + "Access-Control-Allow-Origin: *\r\n"
             + "Connection: close\r\n"
             + "X-Ghost-Protocol: " + Protocol + "\r\n\r\n";
         await stream.WriteAsync(Encoding.UTF8.GetBytes(head), ct);
         await stream.WriteAsync(body, ct);
+        await stream.FlushAsync(ct);
+    }
+
+    private static async Task WritePreflightAsync(NetworkStream stream, CancellationToken ct)
+    {
+        var head =
+            "HTTP/1.1 204 No Content\r\n"
+            + "Access-Control-Allow-Origin: *\r\n"
+            + "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
+            + "Access-Control-Allow-Headers: X-Ghost-Token, Content-Type, Authorization\r\n"
+            + "Access-Control-Allow-Private-Network: true\r\n"
+            + "Access-Control-Max-Age: 600\r\n"
+            + "Content-Length: 0\r\n"
+            + "Connection: close\r\n"
+            + "X-Ghost-Protocol: " + Protocol + "\r\n\r\n";
+        await stream.WriteAsync(Encoding.ASCII.GetBytes(head), ct);
         await stream.FlushAsync(ct);
     }
 
