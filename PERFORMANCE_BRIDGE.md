@@ -239,6 +239,39 @@ Backstage: `src/Backstage.Core/Sng.cs`, `src/Backstage.Core/CloneHeroBridge.cs`,
 `tests/Backstage.Core.Tests/PerformanceBridgeTests.cs`, `tests/Backstage.App.UiTests/MainWindowUiTests.cs`.
 
 Pocket Remix Studio: `js/clone-hero-bridge.js` (new), `js/audio-engine.js`, `js/app.js`,
-`js/ghost-client.js`, `js/midi-profiles.js`, `index.html`, `css/app.css`, `sw.js`,
-`scripts/sync-public-pwa.mjs`, `package.json`, `desktop/preload.js`, tests, and docs
-(`docs/RELEASE_NOTES.md`, `docs/MIDI_GUIDE.md`, `docs/TESTING.md`).
+`js/ghost-client.js`, `js/midi-profiles.js`, `js/midi-engine.js`, `index.html`, `sw.js`,
+`package.json`, `desktop/preload.js`, `desktop/main.js`, tests, and docs
+(`docs/RELEASE_NOTES.md`, `docs/TESTING.md`, `README.md`).
+
+## 10. Final candidate delivery (2026-12-21, Windows PC)
+
+The previous Linux workspace was lost, so the Pocket Remix Studio 2.8.0 changes were rebuilt in this
+pass on a local clone of `main` (`4493c0c`) and committed to branch `feature/performance-bridge-2.8.0`
+(`faf0364`, then `e4e7f03` for the saved-profile migration that appends new built-in MIDI profiles).
+
+- **Backstage branch:** `freebuff/6858ca9ba666716b4e18b315`. Added `Access-Control-Allow-Origin: *` and
+  `OPTIONS` preflight handling (204) to the loopback `ghost/v1` host so Electron (`prs://app`) and browser
+  origins can call it; routes still require the per-run token. New assertions in
+  `tests/Backstage.Core.Tests/PerformanceBridgeTests.cs` (15 focused tests passed locally before the
+  Windows CI run).
+- **Pocket Remix Studio Windows x64 candidate (unsigned):** built on the Windows PC with
+  `npx electron-builder --win nsis portable --x64 --publish never -c.win.signAndEditExecutable=false`
+  (local symlink privilege blocked the default signing-tool extraction; `npm run dist:win` remains the
+  normal command on CI). Artifacts are attached to the public pre-release
+  `candidate-2.8.0-clonehero` in `jkillagen42-cell/Pocket-Remix-Studio` and copied to
+  `C:\workspace\Candidates\PocketRemixStudio-2.8.0\`. The `candidate-windows.yml` workflow is on the
+  feature branch; GitHub only allows `workflow_dispatch` from the default branch, so CI dispatch stays
+  unavailable until the branch is merged (main was not modified).
+- **Verification on the Windows PC:** 47 Node tests passed; standalone Playwright E2E passed 7/7;
+  Clone Hero E2E passed 9 sections against a mock `ghost/v1` server; the packaged `win-unpacked`
+  Electron smoke test passed (app version 2.8.0, `ghostPanel`, 3 routing options, manual-sync note,
+  4 default strips, 5 MIDI profiles). The portable exe extraction exited 0 but its child smoke output
+  was not captured.
+- **Physical checks still pending:** real Backstage session + real `responsive-source` build, real
+  Clone Hero charts and `.sng` files, `currentsong.txt` export, real audio output/timing, and the
+  Nektar LX25+ hardware with the 35 learned mappings in `Nektar-LX25-Final.json`. That checkpoint file
+  and `responsive-source` were not modified or compared.
+- **Source package:** `candidates/pocket-remix-studio-2.8.0-clonehero-source.zip` (SHA-256
+  `b506b963f1235498498dadbef972b83478710abe84b01654d580b948e41b180d`) and
+  `candidates/pocket-remix-studio-2.8.0-clonehero.patch` (SHA-256
+  `2de7a0188ae31b61c82dcca1def49439cbdf8350b837f447d048d56ce0d33318`); see `candidates/README.md`.
