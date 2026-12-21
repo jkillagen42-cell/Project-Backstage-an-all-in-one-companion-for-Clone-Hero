@@ -26,6 +26,86 @@ public class MainWindowUiTests
             "Section validation problems:\n" + string.Join("\n", failures));
     }
 
+    [Fact]
+    public void One_click_session_controls_render_on_home_and_performance_session()
+    {
+        var failures = RunOnStaThread(RunSessionControlValidation);
+        Assert.True(failures.Length == 0, "Session control problems:\n" + string.Join("\n", failures));
+    }
+
+    private static string[] RunSessionControlValidation()
+    {
+        var failures = new List<string>();
+        var app = new App();
+        app.InitializeComponent();
+        app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        var vm = new MainViewModel();
+        var window = new MainWindow
+        {
+            DataContext = vm,
+            Width = 1920,
+            Height = 1080,
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = 0,
+            Top = 0,
+        };
+        app.MainWindow = window;
+        try { window.Show(); Pump(); }
+        catch { window.UpdateLayout(); }
+        try
+        {
+            foreach (var section in new[] { "Home", "Performance Session" })
+            {
+                vm.SelectedSection = section;
+                Pump();
+                Pump();
+                if (window.FindName("SectionHost") is not ContentControl host)
+                {
+                    failures.Add($"{section}: the SectionHost ContentControl was not found.");
+                    continue;
+                }
+                var presenter = Descendants<ContentPresenter>(host).FirstOrDefault();
+                if (presenter is null || VisualTreeHelper.GetChild(presenter, 0) is not FrameworkElement content)
+                {
+                    failures.Add($"{section}: no rendered content under SectionHost.");
+                    continue;
+                }
+                var buttonTexts = Descendants<Button>(content).Select(b => b.Content as string ?? "").ToList();
+                foreach (var expected in new[] { "Start Performance Session", "Stop Performance Session" })
+                    if (!buttonTexts.Contains(expected))
+                        failures.Add($"{section}: missing button '{expected}'.");
+            }
+
+            vm.SelectedSection = "Performance Session";
+            Pump();
+            Pump();
+            if (window.FindName("SectionHost") is ContentControl sessionHost)
+            {
+                var presenter = Descendants<ContentPresenter>(sessionHost).FirstOrDefault();
+                if (presenter is not null && VisualTreeHelper.GetChild(presenter, 0) is FrameworkElement content)
+                {
+                    var combos = Descendants<ComboBox>(content).Select(c => AutomationProperties.GetName(c)).ToList();
+                    foreach (var name in new[] { "Clone Hero window placement", "Pocket Remix Studio window placement" })
+                        if (!combos.Contains(name))
+                            failures.Add($"Performance Session: missing ComboBox '{name}'.");
+                    var checks = Descendants<CheckBox>(content).Select(c => c.Content as string ?? "").ToList();
+                    foreach (var label in new[] { "Launch Clone Hero", "Launch Pocket Remix Studio", "Start read-only audio capture" })
+                        if (!checks.Contains(label))
+                            failures.Add($"Performance Session: missing CheckBox '{label}'.");
+                    if (vm.WindowPlacementOptions.Length != 4)
+                        failures.Add("Performance Session: window placement options are missing.");
+                }
+                else failures.Add("Performance Session: no rendered content for the preference controls.");
+            }
+        }
+        finally
+        {
+            window.Close();
+            Pump();
+        }
+        return failures.ToArray();
+    }
+
     private static string[] RunValidation()
     {
         var failures = new List<string>();

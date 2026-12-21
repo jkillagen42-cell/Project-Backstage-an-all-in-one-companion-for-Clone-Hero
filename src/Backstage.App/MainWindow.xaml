@@ -61,10 +61,35 @@
     </Window.Content>
 
     <Window.Resources>
+        <DataTemplate x:Key="SessionStepRowTemplate">
+            <Grid Margin="0,3">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="86" />
+                    <ColumnDefinition Width="190" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding StatusText}" Foreground="{StaticResource Gold}" FontWeight="Bold" />
+                <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,8,0" />
+                <TextBlock Grid.Column="2" Text="{Binding Detail}" TextWrapping="Wrap" />
+            </Grid>
+        </DataTemplate>
+
         <DataTemplate x:Key="HomeTemplate">
             <StackPanel>
                 <TextBlock Text="Home" Style="{StaticResource Title}" />
                 <TextBlock Text="Your local setup at a glance." Style="{StaticResource Subtitle}" />
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Performance Session" Style="{StaticResource SectionHeader}" />
+                        <TextBlock Text="{Binding SessionRunStatus}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <WrapPanel Margin="0,10,0,6">
+                            <Button Content="Start Performance Session" Command="{Binding StartPerformanceSessionCommand}" Style="{StaticResource GoldButton}" FontSize="16" Padding="18,10" Margin="0,0,10,6" AutomationProperties.Name="Start Performance Session" />
+                            <Button Content="Stop Performance Session" Command="{Binding StopPerformanceSessionCommand}" Style="{StaticResource SmallButton}" Margin="0,0,0,6" AutomationProperties.Name="Stop Performance Session" />
+                        </WrapPanel>
+                        <TextBlock Text="One click checks the stored paths and devices, starts Ghost Performer, launches Pocket Remix Studio and Clone Hero, and starts read-only audio capture if you turned it on. Then select a song in Clone Hero. Synchronized playback is not automatic." Foreground="{StaticResource CreamDim}" TextWrapping="Wrap" />
+                        <ItemsControl ItemsSource="{Binding SessionRunSteps}" ItemTemplate="{StaticResource SessionStepRowTemplate}" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Border>
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
                         <TextBlock Text="Clone Hero" Style="{StaticResource SectionHeader}" />
@@ -568,6 +593,35 @@
             <StackPanel>
                 <TextBlock Text="Performance Session" Style="{StaticResource Title}" />
                 <TextBlock Text="One saved setup for the whole workstation: controller model, MIDI identity, audio routing policy, Ghost Performer start-up and Pocket Remix launch. Last-known device state is stored as history; current state is always re-checked." Style="{StaticResource Subtitle}" />
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="One-click session" Style="{StaticResource SectionHeader}" />
+                        <TextBlock Text="{Binding SessionRunStatus}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <WrapPanel Margin="0,10,0,6">
+                            <Button Content="Start Performance Session" Command="{Binding StartPerformanceSessionCommand}" Style="{StaticResource GoldButton}" FontSize="16" Padding="18,10" Margin="0,0,10,6" AutomationProperties.Name="Start Performance Session" />
+                            <Button Content="Stop Performance Session" Command="{Binding StopPerformanceSessionCommand}" Style="{StaticResource SmallButton}" Margin="0,0,0,6" AutomationProperties.Name="Stop Performance Session" />
+                        </WrapPanel>
+                        <TextBlock Text="Start opens the saved setup. Stop asks only the apps started by this session to close, keeps unsaved work and close prompts, and never force-closes anything. A connection is not proof of synchronized playback." Foreground="{StaticResource CreamDim}" TextWrapping="Wrap" />
+                        <ItemsControl ItemsSource="{Binding SessionRunSteps}" ItemTemplate="{StaticResource SessionStepRowTemplate}" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Startup preferences (saved automatically)" Style="{StaticResource SectionHeader}" />
+                        <WrapPanel Margin="0,2,0,2">
+                            <CheckBox Content="Launch Clone Hero" IsChecked="{Binding SessionPreferLaunchCloneHero}" Foreground="{StaticResource Cream}" Margin="0,0,18,6" />
+                            <CheckBox Content="Launch Pocket Remix Studio" IsChecked="{Binding SessionPreferLaunchPocketRemix}" Foreground="{StaticResource Cream}" Margin="0,0,18,6" />
+                            <CheckBox Content="Start read-only audio capture" IsChecked="{Binding SessionPreferAudioCapture}" Foreground="{StaticResource Cream}" Margin="0,0,0,6" />
+                        </WrapPanel>
+                        <WrapPanel Margin="0,4,0,0">
+                            <TextBlock Text="Clone Hero window" VerticalAlignment="Center" Margin="0,0,8,6" />
+                            <ComboBox Width="220" ItemsSource="{Binding WindowPlacementOptions}" SelectedItem="{Binding SessionCloneHeroPlacement, Mode=TwoWay}" Style="{StaticResource Combo}" AutomationProperties.Name="Clone Hero window placement" Margin="0,0,18,6" />
+                            <TextBlock Text="Pocket Remix Studio window" VerticalAlignment="Center" Margin="0,0,8,6" />
+                            <ComboBox Width="220" ItemsSource="{Binding WindowPlacementOptions}" SelectedItem="{Binding SessionPocketRemixPlacement, Mode=TwoWay}" Style="{StaticResource Combo}" AutomationProperties.Name="Pocket Remix Studio window placement" Margin="0,0,0,6" />
+                        </WrapPanel>
+                        <TextBlock Text="Preferences save when you change them. The last successful start becomes the default setup. Second-monitor placement is optional: with one monitor the window stays on the main screen. Placement only moves the app window; it does not change app settings." Foreground="{StaticResource CreamDim}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Border>
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
                         <TextBlock Text="Readiness right now" Style="{StaticResource SectionHeader}" />

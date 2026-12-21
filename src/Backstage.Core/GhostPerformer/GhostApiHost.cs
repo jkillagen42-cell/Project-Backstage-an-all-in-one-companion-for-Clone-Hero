@@ -49,6 +49,8 @@ public sealed class GhostApiHost : IAsyncDisposable
     private readonly List<Channel<string>> _subscribers = new();
     private TcpListener? _listener;
     private Task? _acceptLoop;
+    private int _authenticatedRequests;
+    private int _eventSubscribers;
 
     public GhostApiHost(GhostPerformanceSession session, string? token = null, string? tokenFilePath = null, int port = 0)
     {
@@ -65,6 +67,12 @@ public sealed class GhostApiHost : IAsyncDisposable
     public string? TokenFilePath => _tokenFilePath;
 
     public bool IsRunning => _listener is not null;
+
+    /// <summary>Authorized requests served so far. Used to detect a local client (never exposes the token).</summary>
+    public int AuthenticatedRequestCount => Volatile.Read(ref _authenticatedRequests);
+
+    /// <summary>Event-stream clients subscribed right now (an authenticated SSE connection).</summary>
+    public int EventSubscriberCount => Volatile.Read(ref _eventSubscribers);
 
     public string BaseUrl => "http://" + BindAddress + ":" + Port;
 
@@ -168,6 +176,7 @@ public sealed class GhostApiHost : IAsyncDisposable
                     await WriteJsonAsync(stream, 401, Error("A valid per-run token is required: Authorization: Bearer <token> or X-Ghost-Token."), ct);
                     return;
                 }
+                Interlocked.Increment(ref _authenticatedRequests);
                 await RouteAsync(request, stream, ct);
             }
             catch (OperationCanceledException) { }
@@ -398,6 +407,7 @@ public sealed class GhostApiHost : IAsyncDisposable
             SingleWriter = false,
         });
         lock (_eventLock) _subscribers.Add(channel);
+        Interlocked.Increment(ref _eventSubscribers);
         try
         {
             var output = QueryValue(request.Query, "output");
@@ -410,7 +420,8 @@ public sealed class GhostApiHost : IAsyncDisposable
                 string? message;
                 using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct))
                 {
-                    timeout.CancelAfter(TimeSpan.FromSeconds(10));
+                    // Short keep-alive lets a closed client be noticed within about two seconds.
+                    timeout.CancelAfter(TimeSpan.FromSeconds(2));
                     try { message = await channel.Reader.ReadAsync(timeout.Token); }
                     catch (OperationCanceledException) when (!ct.IsCancellationRequested)
                     {
@@ -431,6 +442,7 @@ public sealed class GhostApiHost : IAsyncDisposable
         finally
         {
             lock (_eventLock) _subscribers.Remove(channel);
+            Interlocked.Decrement(ref _eventSubscribers);
             channel.Writer.TryComplete();
         }
     }

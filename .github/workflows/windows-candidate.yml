@@ -15,7 +15,7 @@ on:
       version:
         description: 'Candidate version (semver, 3 parts; must be higher than any installed version)'
         required: false
-        default: '0.1.1'
+        default: '0.1.2'
 
 permissions:
   contents: read
@@ -45,7 +45,7 @@ jobs:
     runs-on: windows-latest
     env:
       PACK_ID: ProjectBackstage
-      CANDIDATE_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || '0.1.1' }}
+      CANDIDATE_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || '0.1.2' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -53,6 +53,13 @@ jobs:
           dotnet-version: 8.0.x
       - name: Publish self-contained app
         run: dotnet publish src/Backstage.App/Backstage.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o publish
+      - name: Create portable candidate zip (runs without installing; keeps the current install untouched)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path portable | Out-Null
+          $zip = "portable\Backstage-$env:CANDIDATE_VERSION-portable-win-x64.zip"
+          Compress-Archive -Path publish\* -DestinationPath $zip -Force
+          Get-ChildItem portable | Format-Table Name, Length
       - name: Install Velopack CLI
         run: dotnet tool update -g vpk || dotnet tool install -g vpk
       - name: Pack v0.1.0 full release (for the update/downgrade path)
@@ -200,7 +207,7 @@ jobs:
       - name: Generate SHA-256 manifest
         shell: pwsh
         run: |
-          $lines = foreach ($dir in @('releases', 'releases-old', 'candidate')) {
+          $lines = foreach ($dir in @('releases', 'releases-old', 'candidate', 'portable')) {
             foreach ($file in Get-ChildItem -Path $dir -File -ErrorAction SilentlyContinue) {
               $hash = (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
               "$hash  $dir/$($file.Name)"
@@ -216,5 +223,6 @@ jobs:
             releases/
             releases-old/
             candidate/
+            portable/
             SHA256SUMS.txt
           if-no-files-found: error

@@ -33,15 +33,10 @@ public sealed partial class MainViewModel
         _sessionStore ??= new PerformanceSessionStore(BackstagePaths.SessionPresetsFile);
 
     /// <summary>
-    /// Known default install locations of Pocket Remix Studio's desktop shell (Electron default
-    /// install path and Squirrel path). Read-only checks; nothing is installed from here.
+    /// Known default install locations of Pocket Remix Studio's desktop shell, including the
+    /// owner-verified Responsive build path. Read-only checks; nothing is installed from here.
     /// </summary>
-    public static IReadOnlyList<string> PocketRemixDefaultPaths { get; } = new[]
-    {
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Pocket Remix Studio", "Pocket Remix Studio.exe"),
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PocketRemixStudio", "Pocket Remix Studio.exe"),
-        Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Pocket Remix Studio", "Pocket Remix Studio.exe"),
-    };
+    public static IReadOnlyList<string> PocketRemixDefaultPaths { get; } = PocketRemixLocator.DefaultCandidates();
 
     private void RefreshSessionCenter()
     {
@@ -117,7 +112,7 @@ public sealed partial class MainViewModel
         if (prsPath is null) problems.Add("locate PocketRemixStudio.exe with Browse");
 
         AddReadyRow("Controller input",
-            "UNVERIFIED — no physical Jaguar, adapter or Nektar LX25+ test has been run yet",
+            "Owner reports the Jaguar and Nektar LX25+ work; Backstage live input tests are not yet recorded on this PC",
             false);
 
         SessionReadinessSummary = problems.Count == 0
@@ -129,28 +124,37 @@ public sealed partial class MainViewModel
         SessionReadyRows.Add(new SessionReadyRow(name, state, ready ? "READY" : "PENDING"));
 
     /// <summary>
-    /// Finds a Pocket Remix Studio desktop executable: the saved config path first, then the known
-    /// default install locations. Returns null when nothing exists on this PC.
+    /// Resolves the Pocket Remix Studio desktop executable with the saved path always first. A
+    /// legacy "PocketRemixStudio-Backstage-1" saved path is migrated to the Responsive build when
+    /// one exists; the migration is saved, so the newer path stays selected after a restart.
     /// </summary>
-    public string? FindPocketRemixExecutable()
+    private PocketRemixResolution ResolvePocketRemix()
     {
-        var candidates = new List<string>();
-        if (!string.IsNullOrWhiteSpace(_config.PocketRemixExecutable)) candidates.Add(_config.PocketRemixExecutable);
-        if (!string.IsNullOrWhiteSpace(SettingsPocketRemixPath)) candidates.Add(SettingsPocketRemixPath);
-        candidates.AddRange(PocketRemixDefaultPaths);
-        return candidates.FirstOrDefault(p => !string.IsNullOrWhiteSpace(p) && File.Exists(p));
+        var resolution = PocketRemixLocator.Resolve(_config.PocketRemixExecutable, PocketRemixDefaultPaths);
+        if (resolution.MigratedFromLegacyPath && resolution.ExecutablePath is { Length: > 0 } migrated)
+        {
+            _config.PocketRemixExecutable = migrated;
+            SettingsPocketRemixPath = migrated;
+            SaveConfig();
+        }
+        return resolution;
     }
+
+    public string? FindPocketRemixExecutable() => ResolvePocketRemix().ExecutablePath;
 
     private void RefreshPocketRemixInfo()
     {
-        var path = FindPocketRemixExecutable();
-        SettingsPocketRemixPath = _config.PocketRemixExecutable ?? SettingsPocketRemixPath;
+        var resolution = ResolvePocketRemix();
+        var path = resolution.ExecutablePath;
+        SettingsPocketRemixPath = path is null
+            ? (_config.PocketRemixExecutable is { Length: > 0 } saved ? "Saved path not found: " + saved : "No saved Pocket Remix Studio path.")
+            : path + (resolution.FromSavedPath ? " (selected and saved)" : resolution.MigratedFromLegacyPath ? " (migrated from an older folder and saved)" : " (found automatically; choose Browse to save)");
         PocketRemixStatus = path is null
-            ? "Pocket Remix Studio's desktop app was not found on this PC."
-            : "Pocket Remix Studio found: " + path;
+            ? "Pocket Remix Studio's desktop app was not found on this PC." + (string.IsNullOrWhiteSpace(resolution.Note) ? "" : " " + resolution.Note)
+            : "Pocket Remix Studio found: " + path + (string.IsNullOrWhiteSpace(resolution.Note) ? "" : " — " + resolution.Note);
         PocketRemixDetail = path is null
             ? "Launch stays disabled until you locate PocketRemixStudio.exe with Browse, or install the desktop app from the project's own instructions. The browser PWA works with a manual address and token copy; use Open Pocket Remix Studio on the Ghost Performer section."
-            : "When the Ghost Performer loopback API is running, Pocket Remix discovers it automatically through desktop:ghost-session (its main process reads %LOCALAPPDATA%\\Backstage\\ghost\\session.json) and connects with the per-run token. No token is passed on a command line.";
+            : "When the Ghost Performer loopback API is running, Pocket Remix discovers it automatically through desktop:ghost-session (its main process reads %LOCALAPPDATA%\\Backstage\\ghost\\session.json) and connects with the per-run token. No token is passed on a command line. The saved path stays selected after restarting Backstage.";
     }
 
     [RelayCommand]
@@ -180,7 +184,7 @@ public sealed partial class MainViewModel
             ControllerModel = SelectedControllerModel,
             AutoStartLoopbackApi = _ghostHost is not null,
             LaunchPocketRemix = FindPocketRemixExecutable() is not null,
-            PocketRemixExecutable = _config.PocketRemixExecutable,
+            PocketRemixExecutable = FindPocketRemixExecutable() ?? _config.PocketRemixExecutable,
             CloneHeroExePath = _config.CloneHeroExePath,
             MidiProfileId = null,
         };
@@ -236,9 +240,13 @@ public sealed partial class MainViewModel
                 _config.CloneHeroExePath = preset.CloneHeroExePath;
                 _settings.Save(_config);
             }
-            if (preset.PocketRemixExecutable is { Length: > 0 } && _config.PocketRemixExecutable != preset.PocketRemixExecutable)
+            // Never replace a saved Pocket Remix Studio executable that still exists with an older preset path.
+            if (preset.PocketRemixExecutable is { Length: > 0 } presetPocketRemix
+                && !string.Equals(_config.PocketRemixExecutable, presetPocketRemix, StringComparison.OrdinalIgnoreCase)
+                && (string.IsNullOrWhiteSpace(_config.PocketRemixExecutable) || !File.Exists(_config.PocketRemixExecutable))
+                && File.Exists(presetPocketRemix))
             {
-                _config.PocketRemixExecutable = preset.PocketRemixExecutable;
+                _config.PocketRemixExecutable = presetPocketRemix;
                 _settings.Save(_config);
             }
             if (preset.AutoStartLoopbackApi && _ghostHost is null) StartGhostHost();
@@ -301,11 +309,11 @@ public sealed partial class MainViewModel
                 Title = "Locate the Pocket Remix Studio desktop app",
             };
             if (dialog.ShowDialog() != true) return;
-            SettingsPocketRemixPath = dialog.FileName;
             _config.PocketRemixExecutable = dialog.FileName;
             _settings.Save(_config);
             RefreshPocketRemixInfo();
-            SessionStatus = "Pocket Remix Studio path saved in Backstage's own config. It is not launched yet.";
+            RefreshSessionReadiness();
+            SessionStatus = "Pocket Remix Studio path saved in Backstage's own config (" + dialog.FileName + "). It is not launched yet and stays selected after restarting.";
         }
         catch (Exception ex) { SessionStatus = "Could not save the Pocket Remix Studio path: " + ex.Message; }
     }
@@ -313,26 +321,40 @@ public sealed partial class MainViewModel
     /// <summary>
     /// Launch Pocket Remix Studio: ensures the loopback API runs and the session record is published,
     /// then starts the desktop app. The token is only ever handed over through the session record's
-    /// token-file path read by Pocket Remix's own main process — never on a command line.
+    /// token-file path read by Pocket Remix's own main process — never on a command line. Shared by
+    /// the Pocket Remix screen and the one-click Performance Session.
     /// </summary>
     [RelayCommand]
     private async Task LaunchPocketRemixStudio()
+    {
+        var outcome = await EnsurePocketRemixRunningAsync(trackOwnership: false, SessionWindowPlacement.LeaveAsOpened, CancellationToken.None);
+        var exe = FindPocketRemixExecutable();
+        if (outcome.Ok)
+        {
+            PocketRemixStatus = outcome.AlreadyRunning
+                ? "Pocket Remix Studio is already running" + (exe is null ? "." : " from " + exe + ".") + " Backstage did not start a second instance. If it does not pick up the current Ghost Performer session, restart it once."
+                : "Pocket Remix Studio launched from " + exe + ". It discovers the loopback session automatically through desktop:ghost-session and authenticates with the per-run token. " + outcome.Detail;
+        }
+        else
+        {
+            PocketRemixStatus = "Pocket Remix Studio was not launched: " + outcome.Detail;
+        }
+        RefreshSessionReadiness();
+    }
+
+    internal async Task<SessionLaunchOutcome> EnsurePocketRemixRunningAsync(bool trackOwnership, SessionWindowPlacement placement, CancellationToken ct)
     {
         var exe = FindPocketRemixExecutable();
         if (exe is null)
         {
             RefreshPocketRemixInfo();
-            PocketRemixStatus = "Pocket Remix Studio was not found. Browse to PocketRemixStudio.exe first, or open the browser PWA from the Ghost Performer section.";
-            return;
+            return new SessionLaunchOutcome(false, false, "Pocket Remix Studio was not found. Browse to PocketRemixStudio.exe first, or open the browser PWA from the Ghost Performer section.");
         }
         if (_ghostHost is null)
         {
-            StartGhostHost();
-            if (_ghostHost is null)
-            {
-                PocketRemixStatus = "Pocket Remix Studio was not launched: the Ghost Performer loopback API could not be started. " + GhostStatus;
-                return;
-            }
+            var ghost = EnsureGhostHostStarted();
+            if (!ghost.Ok || _ghostHost is null)
+                return new SessionLaunchOutcome(false, false, "the Ghost Performer loopback API could not be started. " + GhostStatus);
         }
         try
         {
@@ -341,20 +363,39 @@ public sealed partial class MainViewModel
         }
         catch (Exception ex)
         {
-            PocketRemixStatus = "Pocket Remix Studio was not launched: the session record could not be written (" + ex.Message + ").";
-            return;
+            return new SessionLaunchOutcome(false, false, "the session record could not be written (" + ex.Message + ").");
         }
+
+        // Auto-save the verified executable so the Responsive build stays selected after a restart.
+        if (!string.Equals(_config.PocketRemixExecutable, exe, StringComparison.OrdinalIgnoreCase))
+        {
+            _config.PocketRemixExecutable = exe;
+            SettingsPocketRemixPath = exe + " (selected and saved)";
+            SaveConfig();
+        }
+
+        if (GameLauncher.IsRunning(exe))
+            return new SessionLaunchOutcome(true, true, "Already running from " + exe + ". Backstage did not start a second instance and did not change its window.");
+
+        System.Diagnostics.Process? process;
         try
         {
-            Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
-            PocketRemixStatus = "Pocket Remix Studio launched from " + exe + ". It discovers the loopback session automatically through desktop:ghost-session and authenticates with the per-run token. If it was already running, its own single-instance behaviour brings the existing window forward; restart it if it does not pick up the session.";
+            process = GameLauncher.LaunchExecutable(exe);
         }
         catch (Exception ex)
         {
-            PocketRemixStatus = "Pocket Remix Studio could not be launched: " + ex.Message;
-            return;
+            return new SessionLaunchOutcome(false, false, "could not start " + exe + ": " + ex.Message);
         }
-        RefreshSessionReadiness();
+        if (trackOwnership) TrackOwnedProcess("pocket-remix", "Pocket Remix Studio", process, exe);
+
+        var detail = "Launched from " + exe + ". It discovers the loopback session automatically through desktop:ghost-session; the token is never on a command line.";
+        if (process is not null && placement != SessionWindowPlacement.LeaveAsOpened)
+        {
+            var placed = await WindowPlacement.ApplyAsync(process, placement, TimeSpan.FromSeconds(8), ct);
+            detail += " " + placed.Detail;
+        }
+        PocketRemixStatus = detail;
+        return new SessionLaunchOutcome(true, false, detail);
     }
 
     [RelayCommand]

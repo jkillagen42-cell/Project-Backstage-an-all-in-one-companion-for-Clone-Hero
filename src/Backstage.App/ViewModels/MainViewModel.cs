@@ -28,6 +28,15 @@ public sealed partial class MainViewModel : ObservableObject
     public MainViewModel()
     {
         _config = _settings.Load();
+        var sessionPrefs = _config.PerformanceSession ?? new PerformanceSessionPreferences();
+        sessionPrefs.Normalize();
+        _sessionPreferencesLoading = true;
+        SessionPreferLaunchCloneHero = sessionPrefs.LaunchCloneHero;
+        SessionPreferLaunchPocketRemix = sessionPrefs.LaunchPocketRemix;
+        SessionPreferAudioCapture = sessionPrefs.StartAudioCapture;
+        SessionCloneHeroPlacement = SessionPlacementText.ToLabel(sessionPrefs.CloneHeroWindowPlacement);
+        SessionPocketRemixPlacement = SessionPlacementText.ToLabel(sessionPrefs.PocketRemixWindowPlacement);
+        _sessionPreferencesLoading = false;
         Sections = new[] { "Home", "Discover", "My Library", "Controller Center", "Performance Session", "Ghost Performer", "Pocket Remix Studio", "Settings", "Update Centre" };
         SelectedSection = "Home";
         ControllerModels = new[]
@@ -117,7 +126,7 @@ public sealed partial class MainViewModel : ObservableObject
         else { StopControllerCenterLive(); }
         if (value == "Ghost Performer") { RefreshGhostState(); RefreshGhostLocalEndpointInfo(); }
         if (value == "Pocket Remix Studio") RefreshPocketRemixInfo();
-        if (value == "Session") RefreshSessionCenter();
+        if (value == "Performance Session") RefreshSessionCenter();
         if (value == "Settings") RefreshSettingsBackups();
         if (value == "Update Centre" && UpdateStatus.Length == 0)
             UpdateStatus = UpdateStartupReport.Last is { } startup && startup.Outcome != UpdateStartupOutcome.Normal

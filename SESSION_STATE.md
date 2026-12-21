@@ -1,56 +1,64 @@
 # Project Backstage — Continuation Checkpoint
 
-- Baseline at the start of this session: `origin/main` = `e9fc7ba` ("Record the coordinated bootstrapper CI result"), working tree clean, local branch `freebuff/6858ca9ba666716b4e18b315`. Both CI workflows passed on `e9fc7ba` (run 50577145434 "Build and test"; run 50577145449 "Windows installation candidate") [CONFIRMED; GitHub Actions].
-- This session ran in a Linux workspace VM (Ubuntu 24.04, .NET SDK 8.0.428), not on the owner's Windows PC. Core code and tests ran here; the full solution compiles here with `-p:EnableWindowsTargeting=true`; WPF UI, Windows platform tests and hardware behavior must run on Windows CI or the target PC.
-- This checkpoint's code and document changes are committed as `9cbeecc` on `main`. Both workflows passed on `9cbeecc` [CONFIRMED; GitHub Actions, 2026-12-21]: "Build and test" run 50761243626 (Windows job: build, core tests, Windows platform tests, UI section tests at 1080p/1440p; Ubuntu core job) and "Windows installation candidate" run 50761243823 (qualify + candidate: Velopack v0.1.0/v0.1.1 pack, clean per-user install, upgrade, downgrade, coordinated bootstrapper build, install/uninstall qualification, artifact upload). Artifact `backstage-windows-candidate`, 497,280,847 bytes, artifact zip SHA-256 digest `2fb8a4c4c8a883c5d001c232fa2ed9ca444f67e21d93097a1f9065c64afd969a`, artifact id 17421311100, from run 50761243823. The follow-up docs commit `7a50abf` also passed both workflows ("Build and test" run 50762327141; "Windows installation candidate" run 50762327132) [CONFIRMED; GitHub Actions, 2026-12-21], with artifact `backstage-windows-candidate` id 17421049063, 497,281,678 bytes, zip digest `sha256:ff9896a442dfcbe4299d6365eb14e3305f9080721716eafd2879509a9062d80b`. Exact per-suite CI test counts were not read from the logs; the workspace Core run was 181 passed, 0 failed. The latest commit on `main` after this record is a docs-only commit; its CI result is in the workflow history.
-- The existing GitHub repository, its `main` branch and its visibility remain unchanged.
+- Session baseline: `origin/main` = `b1852bb` ("Record CI results for 7a50abf and the latest candidate artifact"), working tree clean. Both CI workflows passed on `b1852bb` (Build and test run 50763328623; Windows installation candidate run 50763328754, artifact `backstage-windows-candidate` id 17421996006) [CONFIRMED; GitHub Actions 2026-12-21].
+- This session runs in a Linux workspace VM (Ubuntu 24.04, .NET SDK 8.0.428), not on the owner's Windows 11 PC. Core logic and tests run here; the full solution compiles here with `-p:EnableWindowsTargeting=true`. WPF UI, Windows platform code and physical behavior must run on Windows CI or the target PC.
+- Backup of all tracked files taken before editing: `backup/pre-performance-session-20261221/` (97 files; excluded from git; restore with `git checkout b1852bb -- <path>` or copy from the backup).
+- This checkpoint's changes are in the working tree on top of `b1852bb`; CI status and exact commit: see the final commit on `main` and the CI section below.
 
-## What changed in this checkpoint (2026-12-21)
+## Owner-reported results (latest mission message, 2026-12-21) [REPORTED; not yet re-observed by this workspace]
 
-### Live-verified fixes (real Chorus Encore API and a real chart)
-- **Chorus Encore live search was broken for every query.** The live API (2026-12-21) returns `chartId` as a JSON number (`393408`) and issue arrays as arrays of objects. `ChartResult` now reads numeric or string `chartId`/`year` and turns object issues into readable strings; old string payloads still parse. `Backstage.Cli search "Funk"` now returns 769 charts (first result FUNK FIGHT) instead of `InvalidResponse` [CONFIRMED; live run 2026-12-21].
-- **Real `.sng` files were rejected by the validator.** In v1 files, index offsets are absolute file offsets; the first entry starts at the first byte of the data section (byte 980 in the 8,499,461-byte chart). The reader compared them with the data-section length. Fixed and covered by tests for valid absolute offsets, offsets before the data start, and entries past the end [CONFIRMED; byte-level check and live install 2026-12-21].
-- **Live install test passed end to end in isolation:** `install ed07dc2df013a05977f916371fd6eea9 --songs <dir>` downloaded the real chart over HTTPS, validated it, wrote `iteachvader - Objection Funk.sng` atomically with SHA-256 `d2c045d96e171c0a05d5b39b97da2ebb41c7a75b4ec46141a10e88fe3eab9f89` recorded, the second run said "Already installed", and `library --songs <dir>` listed it with 0 problems. No Clone Hero or song files were added to the repository [CONFIRMED; workspace run].
-- CLI `install --songs <dir>` now works without a Clone Hero install; `library` accepts `--songs <dir>`.
+- Rock Band 4 Xbox One Fender Jaguar (firmware recovered earlier) was physically tested successfully in Clone Hero. Do not flash it again.
+- Nektar Impact LX25+ has working dual-bank MIDI mappings: the Inst button selects the original mixer controls; the Mixer button selects the individual FX controls. Soft Takeover is optional; immediate response works when it is disabled.
+- Backstage and Pocket Remix Studio have an established, verified local Ghost Performer connection.
+- Verified application paths: Clone Hero `C:\Games\CloneHero-v1.1.0.6169\Clone Hero.exe`; latest working Pocket Remix Studio `C:\workspace\PocketRemixStudio-Responsive\PocketRemixStudio.exe`.
+- A read-only check of Backstage's config previously showed the older `PocketRemixStudio-Backstage-1` path. The new resolver migrates that legacy path to the Responsive path when it exists, saves it and does not silently revert.
+- These facts are recorded as owner-reported in `PHYSICAL_QUALIFICATION.md`; rows not explicitly reported stay PENDING.
 
-### New code for the last open feature requests
-- **Automatic real-device MIDI reconnect:** `MidiReconnectWatch` (Core), `MidiInputMonitor.Disconnect()`/`TryReconnect()` (Platform), one-second presence checks in the Controller Center live MIDI test. Synthetic presence tests pass; a real Nektar LX25+ unplug/replug is still PENDING.
-- **Read-only audio capture adapters:** `IAudioCaptureSource` and helpers (Core), Windows `WasapiLoopbackCaptureSource` (shared-mode loopback of the default playback device, built-in COM interop, no new packages), Linux `LinuxMonitorCaptureSource` (`pactl` discovery + `parec` raw stream), simulated source, Ghost Performer "Audio capture (read-only)" card, and CLI `audio-capture`.
-- Simulated CLI capture: 10 blocks, 48,000 frames, peak 0.300, average RMS 0.033, 2 onsets, labelled SIMULATED [CONFIRMED; workspace run]. The Linux live path reports "pactl was not found on PATH" in this VM (no audio server); the Windows WASAPI path compiled but never ran. Both live paths remain UNVERIFIED until run on a real machine.
+## What changed in this checkpoint (one-click Performance Session)
+
+### New behavior
+- **Start Performance Session** and **Stop Performance Session** buttons on Home and Performance Session (prominent cards, shared `SessionRunStatus` and `SessionRunSteps`).
+- Start sequence: re-check stored paths (`RefreshDetection`, Pocket Remix resolver) → check adapter and MIDI inputs (read-only) → start Ghost Performer loopback API via existing `EnsureGhostHostStarted` → republish and validate `ghost/session.json` (`GhostSessionValidator`, loopback only, token read from file, never displayed) → launch Pocket Remix Studio via existing launch logic (saved path auto-persisted, duplicate prevented, placement applied) → wait up to 8 s for a local authenticated connection signal (`EventSubscriberCount > 0` or new `AuthenticatedRequestCount`) → launch Clone Hero via `GameLauncher.Launch` (duplicate prevented, placement applied) → optional read-only audio capture via existing `EnsureAudioCaptureStartedAsync`.
+- Stop: asks only session-owned apps to close (`CloseMainWindow`, 8 s wait, PID + start time + exe path verified), stops session-owned capture, stops session-owned host and removes the token and session record. No force-kill; open prompts are reported as warnings. Apps, host or capture started outside the session are left running.
+- Repeated start/stop requests while one is running are rejected (`PerformanceSessionOrchestrator` busy gate + command `CanExecute`). A second Backstage instance exits via `SingleInstanceGuard` (named mutex `Local\ProjectBackstage.App.SingleInstance`, `Program.cs`).
+- Preferences auto-saved in `config.json` `PerformanceSession`: `LaunchCloneHero` (true), `LaunchPocketRemix` (true), `StartAudioCapture` (false), `CloneHeroWindowPlacement` and `PocketRemixWindowPlacement` (`leave`, `maximize`, `second-monitor`, `second-monitor-maximized`), `LastSuccessfulUtc`. Last successful start becomes the default configuration.
+- `PocketRemixLocator` in Core: saved path that exists always wins; legacy `PocketRemixStudio-Backstage-1` saved path migrates to a known non-legacy candidate (Responsive) when present; missing saved path falls back with a visible note; no legacy defaults. `FindPocketRemixExecutable`, readiness rows, Browse, launch and presets use it. Applying a session preset no longer overwrites an existing saved Pocket Remix path.
+- Fixed `OnSelectedSectionChanged`: Performance Session readiness now refreshes on navigation (`value == "Performance Session"`, previously the non-existent `"Session"`).
+- `GhostApiHost`: added `AuthenticatedRequestCount`, `EventSubscriberCount`; SSE keep-alive lowered from 10 s to 2 s so closed subscribers are noticed sooner.
+- `GameLauncher.LaunchExecutable` added for Pocket Remix Studio (direct start from its own folder, `UseShellExecute = false`, returns process handle for ownership and placement).
+- Row wording: "Controller input" readiness row now says owner reports Jaguar and LX25+ work while Backstage live input tests are not yet recorded.
+
+### Files
+- New: `src/Backstage.Core/PerformanceSessionLaunch.cs` (preferences, placement text, `PocketRemixLocator`, `GhostSessionValidator`, orchestrator and operation contracts), `src/Backstage.Platform/SessionApplications.cs` (`OwnedProcess`, `SessionProcesses.CloseGracefullyAsync`, `WindowPlacement`), `src/Backstage.Platform/SingleInstanceGuard.cs`, `src/Backstage.App/ViewModels/MainViewModel.PerformanceSession.cs`, `tests/Backstage.Core.Tests/PerformanceSessionStartupTests.cs`, `tests/Backstage.Platform.Tests/SessionAndSingleInstanceTests.cs`.
+- Edited: `src/Backstage.App/ViewModels/MainViewModel.cs`, `MainViewModel.SessionCenter.cs`, `MainViewModel.GhostPerformer.cs`, `src/Backstage.App/Program.cs`, `src/Backstage.App/MainWindow.xaml`, `src/Backstage.Core/LibraryStore.cs` (config field), `src/Backstage.Core/GhostPerformer/GhostApiHost.cs`, `src/Backstage.Platform/GameLauncher.cs`, `tests/Backstage.App.UiTests/MainWindowUiTests.cs`, `.github/workflows/windows-candidate.yml` (candidate 0.1.2 + portable zip), `installer/BackstageStudio.iss` (default 0.1.2), docs.
+- No new NuGet packages. No network endpoints added. No Clone Hero files touched. No firmware, driver, MIDI hardware preset, audio endpoint or Windows security setting changed.
 
 ### Verification in this workspace
-- Core tests: 181 passed, 0 failed (Release, net8.0, .NET SDK 8.0.428; includes new tests for live Chorus shapes, real `.sng` offsets, MIDI reconnect, capture parser/meter/simulated source).
-- Solution build: `dotnet build Backstage.sln -c Release -p:EnableWindowsTargeting=true` succeeded, 0 errors, 2 existing warnings (`MainViewModel.SessionCenter.cs(319,24)` async-without-await).
-- CLI checks: `search "Funk"`, `install` (real chart), duplicate `install`, `library --songs`, `audio-capture --simulated`, `audio-capture --probe`, `package-manifest installer/pocket-remix-manifest.json` (AVAILABLE state), `ghost-lab` — all ran here with the results above.
-- Not run here: Windows platform tests, WPF UI tests, the Velopack/Inno candidate workflow, any physical device. These ran in GitHub Actions on the Windows runner for `9cbeecc` (all passed, see above); physical devices still need the target PC.
-- Candidate artifact for the owner's PC: latest run 50762327132 (`https://github.com/jkillagen42-cell/Project-Backstage-an-all-in-one-companion-for-Clone-Hero/actions/runs/50762327132`) → artifact `backstage-windows-candidate` (id 17421049063, digest `sha256:ff9896a442dfcbe4299d6365eb14e3305f9080721716eafd2879509a9062d80b`) → unzip → run `candidate/BackstageStudio-Setup-0.1.1.exe` (per-user, no admin). Earlier run 50761243823 holds the same code from `9cbeecc` (artifact id 17421311100, digest `sha256:2fb8a4c4c8a883c5d001c232fa2ed9ca444f67e21d93097a1f9065c64afd969a`). Backstage source is identical in both runs.
+- `dotnet build Backstage.sln -c Release -p:EnableWindowsTargeting=true`: succeeded, 0 warnings, 0 errors.
+- `dotnet test tests/Backstage.Core.Tests/Backstage.Core.Tests.csproj -c Release --no-build`: 209 passed, 0 failed (181 before; 28 new tests: 25 orchestrator/helper + 3 host/validation tests; existing tests unchanged).
+- Not run here: Windows platform tests (`SessionAndSingleInstanceTests`), WPF UI tests (including the new Home/Performance Session control check), the Velopack/Inno candidate build, any real launch of Clone Hero or Pocket Remix Studio, any physical device, WASAPI capture, window placement on real monitors, real close prompts, real single-instance test.
 
-## Hardware status reported by the owner (2026-12-21 message) [REPORTED, not yet seen by Backstage]
-
-- PDP Xbox One Fender Jaguar Rock Band 4 guitar paired wirelessly to the Xbox Wireless Adapter on the Windows PC.
-- Jaguar USB VID_0E6F&PID_0170; firmware v6.02; adapter VID_045E&PID_02FE (slim, model 1790).
-- Windows shows the Jaguar as a child device of the wireless adapter; the guitar light is solid; the adapter also connected a regular Xbox controller.
-- Firmware recovery completed its native write; Windows later detected the normal Jaguar. **Do not flash the guitar again.**
-- Clone Hero v1.1.0.6169 is installed at `C:\Games\CloneHero-v1.1.0.6169\` and launches. Old install: `C:\Program Files\Clone Hero\`.
-- Clone Hero v1.1 supports the Jaguar natively; RB4InstrumentMapper is not needed for normal play. Do not change drivers or registry without a verified need.
-- Backstage-side detection, input monitoring and in-game control tests still need one physical step at a time; every row in `PHYSICAL_QUALIFICATION.md` stays PENDING except the owner-reported pairing rows.
+### CI (to be recorded after the push)
+- PENDING: latest `main` commit, "Build and test" run, "Windows installation candidate" run, candidate artifact `backstage-windows-candidate` id/size/digest (expected files: `releases/ProjectBackstage-win-Setup.exe`, `releases/ProjectBackstage-0.1.2-full.nupkg`, `candidate/BackstageStudio-Setup-0.1.2.exe`, `portable/Backstage-0.1.2-portable-win-x64.zip`, `releases-old/` and `SHA256SUMS.txt`).
 
 ## Remaining work / blockers
 
-1. **Done for `9cbeecc`:** pushed and both CI workflows passed; candidate artifact built. Download the artifact from run 50761243823 for the PC install below.
-2. **Physical qualification on the target Windows PC** (`PHYSICAL_QUALIFICATION.md`). Install the candidate build, then test one control group at a time: adapter/adapter probe, Jaguar detection in Controller Center, XInput live test (does the native Jaguar appear?), Clone Hero v1.1 input viewer, then each control (frets, solo frets, strum up/down, whammy, tilt, Start/Back, D-pad) in both Backstage and Clone Hero.
-3. **Audio capture on real machines:** run `Backstage.Cli audio-capture --seconds 3` (or the Ghost Performer card) while music plays on the Windows PC; on Linux run it under a real PulseAudio/PipeWire session. Record results; real capture is unverified.
-4. **Real MIDI hardware:** Nektar Impact LX25+ discovery, live input, MIDI Learn, auto-reconnect after unplug/replug.
-5. **Clone Hero recognition** of the installed `.sng` (Scan Songs) and in-game play; only then can the first-song flow be called complete.
-6. **Pocket Remix Studio:** its release repository and Actions were billing-blocked; the optional bootstrapper step and the ghost/v1 link remain untested against the real desktop app. This is external to this repository.
-7. **Release:** no GitHub Release exists and no release-publishing workflow exists in the repository; the CI candidate workflow produces a workflow artifact (`backstage-windows-candidate`, containing `BackstageStudio-Setup-<version>.exe`, Velopack setups and `SHA256SUMS.txt`). Publish a release only when release authorization is established and checks pass.
-8. **Open GitHub issues #1–#25** remain open; add status notes where the mission requires issue updates.
+1. **Physical one-click session qualification** on the Windows PC (section 17 of `PHYSICAL_QUALIFICATION.md`): install the 0.1.2 candidate or run the portable zip (does not touch the working install), then test in this order:
+   - Open Backstage. Confirm the Pocket Remix Studio row shows `C:\workspace\PocketRemixStudio-Responsive\PocketRemixStudio.exe` and that `config.json` now stores the Responsive path.
+   - Click **Start Performance Session** with Clone Hero, Pocket Remix Studio and Ghost Performer not running. Confirm each step reads OK, both apps open, and the Pocket Remix connection step says a local client connected (or reports a warning).
+   - In Clone Hero, select a song and confirm the Jaguar and the LX25+ dual-bank mappings still work (Inst = original mixer controls, Mixer = individual FX controls).
+   - Click **Start** again while everything is running: confirm nothing launches twice.
+   - Click **Stop Performance Session**: confirm both apps close (or show a prompt that Backstage respects and reports); Ghost Performer stops; no unrelated app closes.
+   - Change preferences (for example audio capture on, second-monitor placement), restart Backstage and confirm they persist and that the Responsive Pocket Remix path is still selected.
+   - Missing controller / missing app / Pocket Remix connection failure: watch for the stated warning or error.
+   - Synchronized playback and stem control are not claimed and remain untested.
+2. **Windows CI** for this checkpoint: fix any Windows-only compile/test failure if it appears (the new Platform and UI tests have not run yet).
+3. Older pending items remain: live WASAPI audio capture, live MIDI reconnect with real Nektar hardware, Clone Hero recognition of a newly installed `.sng`, Pocket Remix optional bootstrapper download (external billing block), GitHub Releases (none published; no release authorization), issues #11/#13–#16 and #20–#25 not built.
+4. Docs/issue updates: GitHub issues and milestones were last updated for `9cbeecc`; no issue updates were requested for this mission.
 
-## Continuation order
+## Rollback
 
-1. Confirm CI runs for the pushed commit are green; fix any Windows-only compile/test failure the same day.
-2. Download the latest candidate artifact from the Windows installation candidate run and install it on the target PC (one-click bootstrapper, per-user).
-3. Open Backstage: Home detection (Clone Hero v1.1.0.6169 at `C:\Games\CloneHero-v1.1.0.6169\`), Controller Center "Diagnose and Repair" (adapter OK, paired Jaguar child device), Start XInput live test, then Clone Hero input viewer. Record real results per row in `PHYSICAL_QUALIFICATION.md`.
-4. Test the Ghost Performer audio capture card and the live MIDI auto-reconnect.
-5. Discover: search, filters, paging, install one chart, launch Clone Hero, Scan Songs, confirm the chart appears.
-6. Keep every simulated result labelled simulated; never convert a physical row to PASSED without a recorded run on the target PC.
+- Keep the currently working Backstage installation untouched; the 0.1.2 candidate installs per-user as a normal Velopack upgrade. Roll back by running the previously working setup (for example `releases-old/ProjectBackstage-win-Setup.exe` or the earlier 0.1.1 setup) or by uninstalling/reinstalling the older version; `%LOCALAPPDATA%\Backstage` data is preserved. The new `config.json` field is additive and older builds ignore it.
+- Portable candidate: unzip `portable/Backstage-0.1.2-portable-win-x64.zip` to a separate folder and run `Backstage.App.exe`; it shares `%LOCALAPPDATA%\Backstage` data (back it up first) and does not replace the installed app.
+- Source rollback: `git revert` this mission's commit, or restore files from `backup/pre-performance-session-20261221/`. The backup also contains the pre-change docs and workflow.
+- Before running the candidate, copy `%LOCALAPPDATA%\Backstage\config.json` to a safe place so the saved Pocket Remix path migration can be inspected and undone if needed.

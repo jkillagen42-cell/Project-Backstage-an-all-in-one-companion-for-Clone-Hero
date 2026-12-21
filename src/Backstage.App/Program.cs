@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Windows;
 using Backstage.Core;
+using Backstage.Platform;
 using Velopack;
 
 namespace Backstage.App;
@@ -22,6 +23,13 @@ public static class Program
     public static void Main(string[] args)
     {
         VelopackApp.Build().Run();
+        // One Backstage window per user session. A second launch exits instead of opening a duplicate.
+        using var singleInstance = SingleInstanceGuard.TryAcquire(@"Local\ProjectBackstage.App.SingleInstance");
+        if (singleInstance is null)
+        {
+            MessageBox.Show("Project Backstage is already running. Switch to the open window.", "Project Backstage", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
         try
         {
             var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.1.0";

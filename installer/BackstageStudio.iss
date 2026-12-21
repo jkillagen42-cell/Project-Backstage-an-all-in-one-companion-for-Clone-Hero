@@ -4,12 +4,12 @@
 ; the user ticks the optional task, Pocket Remix Studio from its own official release with a
 ; SHA-256 check. Pocket Remix Studio keeps its own licence and uninstaller.
 ;
-; Build (CI): ISCC.exe installer\BackstageStudio.iss /DAppVersion=0.1.1
+; Build (CI): ISCC.exe installer\BackstageStudio.iss /DAppVersion=0.1.2
 ; The CI job places the Velopack setup at installer\payload\BackstageSetup.exe first.
 ; No file here installs anything silently that the user did not confirm.
 
 #ifndef AppVersion
-  #define AppVersion "0.1.1"
+  #define AppVersion "0.1.2"
 #endif
 
 [Setup]

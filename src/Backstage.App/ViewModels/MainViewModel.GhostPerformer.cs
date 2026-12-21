@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using Backstage.Core;
 using Backstage.Core.GhostPerformer;
@@ -31,10 +32,21 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private void StartGhostHost()
     {
+        var outcome = EnsureGhostHostStarted();
+        if (outcome.Ok && outcome.AlreadyRunning)
+            GhostStatus = "Loopback API is already running at " + _ghostHost!.BaseUrl + ".";
+    }
+
+    /// <summary>
+    /// Shared start path for the Ghost Performer screen and the one-click Performance Session.
+    /// Returns whether the loopback API is running and whether this call started it.
+    /// </summary>
+    internal SessionGhostStartOutcome EnsureGhostHostStarted()
+    {
         if (_ghostHost is not null)
         {
             GhostStatus = "Loopback API is already running at " + _ghostHost.BaseUrl + ".";
-            return;
+            return new SessionGhostStartOutcome(true, true, "Already running at " + _ghostHost.BaseUrl + " (127.0.0.1 only).");
         }
         try
         {
@@ -59,11 +71,26 @@ public sealed partial class MainViewModel
             GhostEventLog = "";
             GhostStatus = "Loopback API running on 127.0.0.1 only. The clock is metadata-only until an anchor is sent. Read-only audio capture is available separately; it shows levels and onsets and does not anchor the clock by itself. Pocket Remix Studio can now discover this session automatically.";
             RefreshGhostState();
+            return new SessionGhostStartOutcome(true, false, "Started at " + host.BaseUrl + " (127.0.0.1 only). The clock is metadata-only until an anchor is sent.");
         }
         catch (Exception ex)
         {
             GhostStatus = "Could not start the loopback API: " + ex.Message;
+            return new SessionGhostStartOutcome(false, false, "Could not start the loopback API: " + ex.Message);
         }
+    }
+
+    private async Task<SessionServiceStopOutcome> StopGhostHostForSessionAsync()
+    {
+        if (_ghostHost is null) return new SessionServiceStopOutcome(true, "Already stopped; the loopback API is not running.");
+        var hadRecord = File.Exists(BackstagePaths.GhostSessionFile);
+        await StopGhostHostAsync();
+        var stopped = _ghostHost is null;
+        return stopped
+            ? new SessionServiceStopOutcome(true, hadRecord
+                ? "Stopped. The per-run token file and session record were removed."
+                : "Stopped. The per-run token file was removed.")
+            : new SessionServiceStopOutcome(false, "The loopback API is still running: " + GhostStatus);
     }
 
     [RelayCommand]
@@ -255,8 +282,14 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private async Task GhostStartCaptureAsync()
     {
-        if (_ghostHost is null || _ghostSession is null) { GhostCaptureStatus = "Start the loopback API first."; return; }
-        if (_audioCapture is not null) { GhostCaptureStatus = "Audio capture is already running: " + _audioCapture.Info.Name; return; }
+        await EnsureAudioCaptureStartedAsync();
+    }
+
+    /// <summary>Shared capture start used by the Ghost Performer screen and the Performance Session.</summary>
+    internal async Task<string?> EnsureAudioCaptureStartedAsync()
+    {
+        if (_ghostHost is null || _ghostSession is null) { GhostCaptureStatus = "Start the loopback API first."; return "Start the loopback API first."; }
+        if (_audioCapture is not null) { GhostCaptureStatus = "Audio capture is already running: " + _audioCapture.Info.Name; return null; }
         IAudioCaptureSource? source = null;
         try
         {
@@ -280,7 +313,9 @@ public sealed partial class MainViewModel
             if (source is not null) { try { await source.DisposeAsync(); } catch { } }
             _audioCapture = null;
             GhostCaptureStatus = "Could not start audio capture: " + ex.Message;
+            return ex.Message;
         }
+        return null;
     }
 
     private async Task RunAudioCaptureAsync(IAudioCaptureSource source, CancellationToken token)

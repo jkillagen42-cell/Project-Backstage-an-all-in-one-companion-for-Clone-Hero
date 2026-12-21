@@ -240,6 +240,8 @@ public sealed class BackstageConfig
     public string? KnownGoodVersion { get; set; }
     /// <summary>Chosen Pocket Remix Studio desktop executable, used by the Launch action.</summary>
     public string? PocketRemixExecutable { get; set; }
+    /// <summary>One-click Performance Session startup preferences; additive, older configs load defaults.</summary>
+    public PerformanceSessionPreferences PerformanceSession { get; set; } = new();
 }
 
 public sealed class SettingsStore
@@ -257,7 +259,10 @@ public sealed class SettingsStore
         {
             if (!File.Exists(_path)) return new BackstageConfig();
             var json = File.ReadAllText(_path);
-            return JsonSerializer.Deserialize<BackstageConfig>(json, Options) ?? new BackstageConfig();
+            var config = JsonSerializer.Deserialize<BackstageConfig>(json, Options) ?? new BackstageConfig();
+            config.PerformanceSession ??= new PerformanceSessionPreferences();
+            config.PerformanceSession.Normalize();
+            return config;
         }
         catch
         {
@@ -271,6 +276,8 @@ public sealed class SettingsStore
     {
         var dir = Path.GetDirectoryName(Path.GetFullPath(_path));
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        config.PerformanceSession ??= new PerformanceSessionPreferences();
+        config.PerformanceSession.Normalize();
         var tmp = _path + ".tmp";
         File.WriteAllText(tmp, JsonSerializer.Serialize(config, Options));
         if (File.Exists(_path)) File.Replace(tmp, _path, null);

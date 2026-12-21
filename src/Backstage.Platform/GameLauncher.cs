@@ -20,6 +20,20 @@ public static class GameLauncher
         };
         return Process.Start(psi);
     }
+
+    /// <summary>Starts a desktop executable directly from its own folder and returns the process handle.</summary>
+    public static Process? LaunchExecutable(string exePath)
+    {
+        if (!File.Exists(exePath)) throw new FileNotFoundException("The application executable was not found.", exePath);
+        var dir = Path.GetDirectoryName(Path.GetFullPath(exePath)) ?? Environment.CurrentDirectory;
+        var psi = new ProcessStartInfo
+        {
+            FileName = exePath,
+            WorkingDirectory = dir,
+            UseShellExecute = false,
+        };
+        return Process.Start(psi);
+    }
 }
 
 public sealed record SettingsBackupResult(string ZipPath, string Sha256, DateTimeOffset CreatedAt);

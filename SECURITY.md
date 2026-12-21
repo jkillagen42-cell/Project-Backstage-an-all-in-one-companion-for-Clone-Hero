@@ -65,6 +65,9 @@ Rules, applied to every archive entry before writing anything:
 - Library repairs: backup first, preview changes, act only on user confirmation [PROPOSED].
 - Library backup: zip of the index export, playlists, favourites, settings copies and a manifest with SHA-256 of each song file if a full backup is chosen.
 - Backstage's own config and database are plain local files; no secrets are stored (there are no accounts or API keys) [PROPOSED].
+- One-click Performance Session (2026-12-21): the Ghost token stays in its per-run token file; it is never put on a command line, in status text, in test output or in logs. Session-record validation reads the token file and calls only the loopback address [EXPERIMENTAL; unit-tested].
+- Stop closes only applications launched by the current session: PID, start time and executable path are checked before a `CloseMainWindow` request (WM_CLOSE). Backstage never force-terminates a process; an open close or save prompt is reported and preserved. Apps started before the session, and a loopback API or audio capture started outside the session, are left running [EXPERIMENTAL; Core flow tested with fakes, Windows process handling tested only for refusal and already-closed cases].
+- Startup preferences are stored in `config.json` (`PerformanceSession`). Optional second-monitor or maximize placement uses `user32` `EnumDisplayMonitors`/`SetWindowPos`/`ShowWindow` on the launched app's own main window only; it changes no registry, driver, audio endpoint or app setting [EXPERIMENTAL].
 
 ---
 
