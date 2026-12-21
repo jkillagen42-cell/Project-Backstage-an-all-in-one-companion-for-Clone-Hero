@@ -2,7 +2,7 @@
 
 - Baseline at the start of this session: `origin/main` = `e9fc7ba` ("Record the coordinated bootstrapper CI result"), working tree clean, local branch `freebuff/6858ca9ba666716b4e18b315`. Both CI workflows passed on `e9fc7ba` (run 50577145434 "Build and test"; run 50577145449 "Windows installation candidate") [CONFIRMED; GitHub Actions].
 - This session ran in a Linux workspace VM (Ubuntu 24.04, .NET SDK 8.0.428), not on the owner's Windows PC. Core code and tests ran here; the full solution compiles here with `-p:EnableWindowsTargeting=true`; WPF UI, Windows platform tests and hardware behavior must run on Windows CI or the target PC.
-- This checkpoint's changes are in the working tree / pushed on top of `e9fc7ba`. CI status for them: PENDING until the push finishes; see the last commit for the recorded result.
+- This checkpoint's code and document changes are committed as `9cbeecc` on `main`. Both workflows passed on `9cbeecc` [CONFIRMED; GitHub Actions, 2026-12-21]: "Build and test" run 50761243626 (Windows job: build, core tests, Windows platform tests, UI section tests at 1080p/1440p; Ubuntu core job) and "Windows installation candidate" run 50761243823 (qualify + candidate: Velopack v0.1.0/v0.1.1 pack, clean per-user install, upgrade, downgrade, coordinated bootstrapper build, install/uninstall qualification, artifact upload). Artifact `backstage-windows-candidate`, 497,280,847 bytes, artifact zip SHA-256 digest `2fb8a4c4c8a883c5d001c232fa2ed9ca444f67e21d93097a1f9065c64afd969a`, artifact id 17421311100, from run 50761243823. Exact per-suite CI test counts were not read from the logs; the workspace Core run was 181 passed, 0 failed.
 - The existing GitHub repository, its `main` branch and its visibility remain unchanged.
 
 ## What changed in this checkpoint (2026-12-21)
@@ -22,7 +22,8 @@
 - Core tests: 181 passed, 0 failed (Release, net8.0, .NET SDK 8.0.428; includes new tests for live Chorus shapes, real `.sng` offsets, MIDI reconnect, capture parser/meter/simulated source).
 - Solution build: `dotnet build Backstage.sln -c Release -p:EnableWindowsTargeting=true` succeeded, 0 errors, 2 existing warnings (`MainViewModel.SessionCenter.cs(319,24)` async-without-await).
 - CLI checks: `search "Funk"`, `install` (real chart), duplicate `install`, `library --songs`, `audio-capture --simulated`, `audio-capture --probe`, `package-manifest installer/pocket-remix-manifest.json` (AVAILABLE state), `ghost-lab` — all ran here with the results above.
-- Not run here: Windows platform tests, WPF UI tests, the Velopack/Inno candidate workflow, any physical device. These run only in GitHub Actions (Windows runners) or on the target PC.
+- Not run here: Windows platform tests, WPF UI tests, the Velopack/Inno candidate workflow, any physical device. These ran in GitHub Actions on the Windows runner for `9cbeecc` (all passed, see above); physical devices still need the target PC.
+- Candidate artifact for the owner's PC: GitHub Actions run 50761243823 (`https://github.com/jkillagen42-cell/Project-Backstage-an-all-in-one-companion-for-Clone-Hero/actions/runs/50761243823`) → artifact `backstage-windows-candidate` → unzip → run `candidate/BackstageStudio-Setup-0.1.1.exe` (per-user, no admin). A later doc-only commit triggers new runs; the code at `9cbeecc` is identical to the candidate named here.
 
 ## Hardware status reported by the owner (2026-12-21 message) [REPORTED, not yet seen by Backstage]
 
@@ -36,7 +37,7 @@
 
 ## Remaining work / blockers
 
-1. **Push and CI** for this checkpoint's commit; record the CI result and exact commit here. The Windows CI jobs are the first build/run of the new WPF card, WASAPI adapter, MIDI reconnect path and installer candidate.
+1. **Done for `9cbeecc`:** pushed and both CI workflows passed; candidate artifact built. Download the artifact from run 50761243823 for the PC install below.
 2. **Physical qualification on the target Windows PC** (`PHYSICAL_QUALIFICATION.md`). Install the candidate build, then test one control group at a time: adapter/adapter probe, Jaguar detection in Controller Center, XInput live test (does the native Jaguar appear?), Clone Hero v1.1 input viewer, then each control (frets, solo frets, strum up/down, whammy, tilt, Start/Back, D-pad) in both Backstage and Clone Hero.
 3. **Audio capture on real machines:** run `Backstage.Cli audio-capture --seconds 3` (or the Ghost Performer card) while music plays on the Windows PC; on Linux run it under a real PulseAudio/PipeWire session. Record results; real capture is unverified.
 4. **Real MIDI hardware:** Nektar Impact LX25+ discovery, live input, MIDI Learn, auto-reconnect after unplug/replug.
