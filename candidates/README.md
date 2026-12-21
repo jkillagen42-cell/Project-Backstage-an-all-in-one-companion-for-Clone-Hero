@@ -43,9 +43,18 @@ existing working Backstage executable; the safe-to-delete cache is `%LOCALAPPDAT
 ## Backstage 0.1.3 (Windows x64)
 
 The branch `freebuff/6858ca9ba666716b4e18b315` adds CORS/preflight headers to the `ghost/v1` host so
-Pocket Remix Studio can call it from Electron and browser origins. The setup and portable ZIP are built
-by the existing GitHub Actions workflow `windows-candidate.yml` and attached as the workflow artifact
-`backstage-windows-candidate` on the branch run. Keep `C:\workspace\Backstage-Working-Checkpoint-20261221-073730`,
+Pocket Remix Studio can call it from Electron and browser origins. Commit `67e13b2`. Built by the existing
+GitHub Actions workflow `windows-candidate.yml` (run `50890274945`: 220 Core tests and 22 Windows platform
+tests passed). Direct downloads (public pre-release `candidate-0.1.3-clonehero`):
+
+- Installer: <https://github.com/jkillagen42-cell/Project-Backstage-an-all-in-one-companion-for-Clone-Hero/releases/download/candidate-0.1.3-clonehero/BackstageStudio-Setup-0.1.3.exe>
+- Portable ZIP: <https://github.com/jkillagen42-cell/Project-Backstage-an-all-in-one-companion-for-Clone-Hero/releases/download/candidate-0.1.3-clonehero/Backstage-0.1.3-portable-win-x64.zip>
+- Checksums: <https://github.com/jkillagen42-cell/Project-Backstage-an-all-in-one-companion-for-Clone-Hero/releases/download/candidate-0.1.3-clonehero/BACKSTAGE-0.1.3-SHA256SUMS.txt>
+
+Release page: <https://github.com/jkillagen42-cell/Project-Backstage-an-all-in-one-companion-for-Clone-Hero/releases/tag/candidate-0.1.3-clonehero>
+
+Local copies on this PC: `C:\workspace\Candidates\Backstage-0.1.3-cors-20261221\`. The workflow artifact
+`backstage-windows-candidate` is also attached to run `50890274945`. Keep `C:\workspace\Backstage-Working-Checkpoint-20261221-073730`,
 `C:\workspace\Candidates\Backstage-0.1.3` and `settings\Nektar-LX25-Final.json` untouched. Rollback is
 closing the candidate and starting the previous Backstage executable; `%LOCALAPPDATA%\Backstage` data is shared.
 
