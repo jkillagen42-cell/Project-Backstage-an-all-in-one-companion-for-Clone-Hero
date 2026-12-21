@@ -110,7 +110,7 @@ Walk through every one at each setting; the rows below are PENDING until then.
 
 ## 17. One-click Performance Session (candidate 0.1.2)
 
-These rows cover the new Start/Stop Performance Session flow, startup preferences, path persistence and safe shutdown. All are PENDING until run on the target PC. A connected-app step only proves a local authenticated connection; it never proves synchronized playback or stem manipulation.
+These rows cover the new Start/Stop Performance Session flow, startup preferences, path persistence and safe shutdown. All are PENDING until run on the target PC. Automated Windows checks passed on `ca48ae2` (GitHub Actions runs 50806864645 and 50806864712: Core, Platform and UI 1080p/1440p section tests; 0.1.2 installer and portable candidate), but that is not a substitute for these physical rows. A connected-app step only proves a local authenticated connection; it never proves synchronized playback or stem manipulation.
 
 | # | Test | Pass criteria | Status |
 | --- | --- | --- | --- |

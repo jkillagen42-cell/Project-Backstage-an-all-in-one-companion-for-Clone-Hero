@@ -3,7 +3,7 @@
 - Session baseline: `origin/main` = `b1852bb` ("Record CI results for 7a50abf and the latest candidate artifact"), working tree clean. Both CI workflows passed on `b1852bb` (Build and test run 50763328623; Windows installation candidate run 50763328754, artifact `backstage-windows-candidate` id 17421996006) [CONFIRMED; GitHub Actions 2026-12-21].
 - This session runs in a Linux workspace VM (Ubuntu 24.04, .NET SDK 8.0.428), not on the owner's Windows 11 PC. Core logic and tests run here; the full solution compiles here with `-p:EnableWindowsTargeting=true`. WPF UI, Windows platform code and physical behavior must run on Windows CI or the target PC.
 - Backup of all tracked files taken before editing: `backup/pre-performance-session-20261221/` (97 files; excluded from git; restore with `git checkout b1852bb -- <path>` or copy from the backup).
-- This checkpoint's changes are in the working tree on top of `b1852bb`; CI status and exact commit: see the final commit on `main` and the CI section below.
+- This checkpoint's verified code commit: `ca48ae28388364fe928c894877e79934b0635cb5` on `main`; both CI workflows passed (see CI below). A docs-only commit records these results on top.
 
 ## Owner-reported results (latest mission message, 2026-12-21) [REPORTED; not yet re-observed by this workspace]
 
@@ -36,10 +36,14 @@
 ### Verification in this workspace
 - `dotnet build Backstage.sln -c Release -p:EnableWindowsTargeting=true`: succeeded, 0 warnings, 0 errors.
 - `dotnet test tests/Backstage.Core.Tests/Backstage.Core.Tests.csproj -c Release --no-build`: 209 passed, 0 failed (181 before; 28 new tests: 25 orchestrator/helper + 3 host/validation tests; existing tests unchanged).
-- Not run here: Windows platform tests (`SessionAndSingleInstanceTests`), WPF UI tests (including the new Home/Performance Session control check), the Velopack/Inno candidate build, any real launch of Clone Hero or Pocket Remix Studio, any physical device, WASAPI capture, window placement on real monitors, real close prompts, real single-instance test.
+- Not run here (Linux): Windows platform tests (`SessionAndSingleInstanceTests`), WPF UI tests (including the Home/Performance Session control check), the Velopack/Inno candidate build, any real launch of Clone Hero or Pocket Remix Studio, any physical device, WASAPI capture, window placement on real monitors, real close prompts, real single-instance test. The Windows platform tests, WPF UI tests and candidate build ran in GitHub Actions and passed on `ca48ae2` (see CI); physical behaviour is still unverified.
 
-### CI (to be recorded after the push)
-- PENDING: latest `main` commit, "Build and test" run, "Windows installation candidate" run, candidate artifact `backstage-windows-candidate` id/size/digest (expected files: `releases/ProjectBackstage-win-Setup.exe`, `releases/ProjectBackstage-0.1.2-full.nupkg`, `candidate/BackstageStudio-Setup-0.1.2.exe`, `portable/Backstage-0.1.2-portable-win-x64.zip`, `releases-old/` and `SHA256SUMS.txt`).
+### CI (recorded 2026-12-21)
+- Verified code commit: `ca48ae28388364fe928c894877e79934b0635cb5` (`main`). On the first push (`3f1f15a`) the "Build and test" UI step failed because a second UI test method created a second WPF `Application` in the same test process; the session-control checks were merged into the existing single-App section test and the rerun passed.
+- "Build and test" run 50806864645: success. `windows` job success (build 0 warnings/0 errors; Core tests; Platform tests; UI 1080p/1440p section tests including Start/Stop buttons and preference controls); `core-linux` job success.
+- "Windows installation candidate" run 50806864712: success. `qualify` job success and `candidate` job success: portable zip, v0.1.0 clean install, upgrade with user data preserved, downgrade back to v0.1.0, Pocket Remix package manifest validation, coordinated installer qualification (install, shortcut, log, uninstall keeps data), SHA-256 manifest, upload.
+- Artifact `backstage-windows-candidate`: id 17439288697, size 565,574,843 bytes, digest `sha256:224b5bf8f57182aec071abd6ffb7402a81c3473aafe24433356dc775cd3927e1`, created 2026-12-21T13:08:56Z, expires 2027-03-21T13:04:34Z. Expected contents: `candidate/BackstageStudio-Setup-0.1.2.exe`, `portable/Backstage-0.1.2-portable-win-x64.zip`, `releases/ProjectBackstage-win-Setup.exe`, `releases/ProjectBackstage-0.1.2-full.nupkg`, `releases-old/` and `SHA256SUMS.txt`. Download from the run page (GitHub sign-in required); no GitHub Release is published.
+- Run links: https://github.com/jkillagen42-cell/Project-Backstage-an-all-in-one-companion-for-Clone-Hero/actions/runs/50806864645 and https://github.com/jkillagen42-cell/Project-Backstage-an-all-in-one-companion-for-Clone-Hero/actions/runs/50806864712.
 
 ## Remaining work / blockers
 
@@ -52,7 +56,7 @@
    - Change preferences (for example audio capture on, second-monitor placement), restart Backstage and confirm they persist and that the Responsive Pocket Remix path is still selected.
    - Missing controller / missing app / Pocket Remix connection failure: watch for the stated warning or error.
    - Synchronized playback and stem control are not claimed and remain untested.
-2. **Windows CI** for this checkpoint: fix any Windows-only compile/test failure if it appears (the new Platform and UI tests have not run yet).
+2. **Windows CI** for this checkpoint: passed on `ca48ae2` (runs 50806864645 and 50806864712); the earlier UI failure on `3f1f15a` was fixed by moving the checks into the existing single-App UI test.
 3. Older pending items remain: live WASAPI audio capture, live MIDI reconnect with real Nektar hardware, Clone Hero recognition of a newly installed `.sng`, Pocket Remix optional bootstrapper download (external billing block), GitHub Releases (none published; no release authorization), issues #11/#13–#16 and #20–#25 not built.
 4. Docs/issue updates: GitHub issues and milestones were last updated for `9cbeecc`; no issue updates were requested for this mission.
 
@@ -60,5 +64,5 @@
 
 - Keep the currently working Backstage installation untouched; the 0.1.2 candidate installs per-user as a normal Velopack upgrade. Roll back by running the previously working setup (for example `releases-old/ProjectBackstage-win-Setup.exe` or the earlier 0.1.1 setup) or by uninstalling/reinstalling the older version; `%LOCALAPPDATA%\Backstage` data is preserved. The new `config.json` field is additive and older builds ignore it.
 - Portable candidate: unzip `portable/Backstage-0.1.2-portable-win-x64.zip` to a separate folder and run `Backstage.App.exe`; it shares `%LOCALAPPDATA%\Backstage` data (back it up first) and does not replace the installed app.
-- Source rollback: `git revert` this mission's commit, or restore files from `backup/pre-performance-session-20261221/`. The backup also contains the pre-change docs and workflow.
+- Source rollback: `git revert` this mission's commits (`3f1f15a`, `ca48ae2`, and the docs-only results commit), or restore files from `backup/pre-performance-session-20261221/`. The backup also contains the pre-change docs and workflow.
 - Before running the candidate, copy `%LOCALAPPDATA%\Backstage\config.json` to a safe place so the saved Pocket Remix path migration can be inspected and undone if needed.
