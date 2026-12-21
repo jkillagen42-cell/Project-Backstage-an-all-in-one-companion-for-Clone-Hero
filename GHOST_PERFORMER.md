@@ -181,3 +181,14 @@ Still needed before large implementation [PROPOSED]:
 - The local API is loopback only; no external network call, account, telemetry or paid service is added.
 - Audio capture is read-only and stays in memory for level/onset status; nothing captured is written to disk, played back or sent anywhere. No new dependencies were added for the capture adapters (built-in .NET channels and COM interop; `pactl`/`parec` are existing system tools on Linux).
 - Clone Hero is observed only through its documented metadata export and read-only system audio capture. Its program files are never modified.
+
+
+## 9. Performance bridge extension (2026-12-21)
+
+`GhostApiHost` now takes an optional `IGhostPerformanceBridge` and exposes the performance
+endpoints documented in [PERFORMANCE_BRIDGE.md](PERFORMANCE_BRIDGE.md): prepared song, candidates,
+manual selection, prepared-stem audio bytes, routing mode and Pocket Remix transport reports,
+plus `performance` SSE events. All requests stay on `127.0.0.1` with the per-run header token.
+The bridge prepares one chart at a time from read-only chart folders or `.sng` archives.
+Synchronization is manual because Clone Hero has no documented playback clock. [EXPERIMENTAL;
+Core tests pass; physical checks pending.]

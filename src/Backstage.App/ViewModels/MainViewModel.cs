@@ -36,6 +36,10 @@ public sealed partial class MainViewModel : ObservableObject
         SessionPreferAudioCapture = sessionPrefs.StartAudioCapture;
         SessionCloneHeroPlacement = SessionPlacementText.ToLabel(sessionPrefs.CloneHeroWindowPlacement);
         SessionPocketRemixPlacement = SessionPlacementText.ToLabel(sessionPrefs.PocketRemixWindowPlacement);
+        SessionPerformanceRouting = PerformanceRoutingModeText.ToLabel(PerformanceRoutingModeText.Parse(sessionPrefs.PerformanceRoutingMode));
+        SessionWatchCurrentSong = sessionPrefs.WatchCurrentSong;
+        SessionAutoPrepareCloneHeroSong = sessionPrefs.AutoPrepareCloneHeroSong;
+        SessionCurrentSongFile = sessionPrefs.CurrentSongFilePath ?? "";
         _sessionPreferencesLoading = false;
         Sections = new[] { "Home", "Discover", "My Library", "Controller Center", "Performance Session", "Ghost Performer", "Pocket Remix Studio", "Settings", "Update Centre" };
         SelectedSection = "Home";

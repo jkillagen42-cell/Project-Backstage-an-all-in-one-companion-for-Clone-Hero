@@ -61,6 +61,10 @@ public sealed partial class MainViewModel
             CloneHeroWindowPlacement = SessionPlacementText.FromLabel(SessionCloneHeroPlacement),
             PocketRemixWindowPlacement = SessionPlacementText.FromLabel(SessionPocketRemixPlacement),
             LastSuccessfulUtc = _config.PerformanceSession?.LastSuccessfulUtc,
+            PerformanceRoutingMode = PerformanceRoutingModeText.ToCode(PerformanceRoutingModeText.Parse(SessionPerformanceRouting)),
+            WatchCurrentSong = SessionWatchCurrentSong,
+            AutoPrepareCloneHeroSong = SessionAutoPrepareCloneHeroSong,
+            CurrentSongFilePath = string.IsNullOrWhiteSpace(SessionCurrentSongFile) ? null : SessionCurrentSongFile.Trim(),
         };
         prefs.Normalize();
         return prefs;

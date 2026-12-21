@@ -24,7 +24,8 @@ Read this file before you change anything in this repository.
 7. **Security first.** Follow `SECURITY.md`: HTTPS only, SHA-256 for every download, no invented hashes, safe archive extraction, size limits, backups before writes, no admin rights in the normal flow.
 8. **No piracy.** Reject sources that rip charts or audio from commercial games, stream rippers, and torrents.
 9. **Licences.** New dependencies must be open source and GPL-3.0-compatible. Record them in `SECURITY.md` §8.2 in the same change.
-10. **Stay in scope.** Build only what the issue asks. Do not add extra pages, services or features.
+10. **Clone Hero performance bridge rules.** Clone Hero exposes song metadata only (`currentsong.txt`); it has no playback-position, pause, restart, seek or completion signal. Never present metadata as a clock and never label manual synchronization as `Synchronized`. Never patch, inject into, OCR, read memory of, or alter `Clone Hero.exe`, its settings or its audio endpoints. Backstage prepares read-only copies of chart stems under its own `ghost\songs` folder (1 GiB per stem, 4 GiB total) and serves them only on the authenticated loopback `ghost/v1` host. Routing modes guard Pocket Remix only; they do not mute Clone Hero. Pocket Remix's local `responsive-source` changes may not match GitHub; inspect and preserve them before any Windows build. New performance-bridge details live in `PERFORMANCE_BRIDGE.md`.
+11. **Stay in scope.** Build only what the issue asks. Do not add extra pages, services or features.
 
 ## 3. Repository layout
 

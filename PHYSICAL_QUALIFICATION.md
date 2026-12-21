@@ -133,3 +133,31 @@ These rows cover the new Start/Stop Performance Session flow, startup preference
 - Virtual hardware lab, controller rules, ghost/v1 host, session store, MIDI engine and
   benchmark results: see `CHANGELOG.md` and the CI runs listed there. These are software
   results and are never substitutes for the rows above.
+
+
+## 18. Clone Hero original-stem performance bridge (candidate after 0.1.2, 2026-12-21)
+
+Run these rows on the target PC after installing a Backstage candidate and a Pocket Remix Studio
+2.8.0 candidate in isolated folders. All rows are PENDING. They do not change the working
+`PocketRemixStudio-Responsive` install or the checkpoint.
+
+| # | Test | Pass criteria | Status |
+| --- | --- | --- | --- |
+| 18.1 | Preserve baseline | `C:\workspace\Backstage-Working-Checkpoint-20261221-073730` files, SHA256SUMS and working installs are unchanged; `settings\Nektar-LX25-Final.json` still has 35 mappings | PENDING |
+| 18.2 | Clone Hero song export setup | In Clone Hero Settings > General, Export Current Song is on; Backstage detects the exported `currentsong.txt` (or the manual path override works) | PENDING |
+| 18.3 | Automatic detection with extracted chart folder | Start session, select a chart with separate stems: Backstage shows the same title/artist and lists the real stems; Pocket Remix loads the same channels | PENDING |
+| 18.4 | `.sng` chart | Select a `.sng`-only chart: chart resolves and all present stems load without modifying the `.sng` | PENDING |
+| 18.5 | Combined-only chart | A chart with one mixed audio file shows one Master mix channel; no invented instrument channels appear | PENDING |
+| 18.6 | Missing/unsupported audio and multiple versions | Chart with missing audio fails with a clear error; two versions of one song appear as separate candidates and can be prepared manually | PENDING |
+| 18.7 | Song change and unload | Change songs in Clone Hero (or prepare another candidate): the previous channels unload and only the new chart's channels remain | PENDING |
+| 18.8 | Dynamic mixer controls | Volume, mute, solo, level meter and per-channel FX work on the actual channels; demo/AI four-stem songs still work unchanged | PENDING |
+| 18.9 | Routing mode Normal Clone Hero | Pocket Remix loads but stays paused and muted; Play/Sync start show the routing note; only Clone Hero is heard | PENDING |
+| 18.10 | Routing mode Live Remix Performance | Set Clone Hero song and instrument music volumes to 0 in Clone Hero's own settings; choose Live mode; Sync start plays Pocket Remix stems while Clone Hero gameplay continues; no duplicate music | PENDING |
+| 18.11 | Manual timing controls | Latency compensation persists after restart; Sync start, Pause Pocket Remix and -50/-10/+10/+50 ms nudges change Pocket Remix playback; UI never says Synchronized | PENDING |
+| 18.12 | Monitoring mode | Switching to Monitoring pauses and mutes Pocket Remix; Backstage shows status only | PENDING |
+| 18.13 | Connection loss recovery | Close/restart Backstage during playback: Pocket Remix pauses, shows connection lost, and recovers after Backstage returns; no stale audio | PENDING |
+| 18.14 | Nektar LX25+ Clone Hero profile | Select LX25+ Clone Hero in Pocket Remix; knobs 1–8 change guitar/rhythm/bass/drums/vocals/keys/backing/other channels when present; master fader, pads, transport, keyboard zone and wheels still work; original profiles and INST/MIXER banks still work | PENDING |
+| 18.15 | Soft Takeover optional | With Soft Takeover off, knob response is immediate; turning it on still works without jumps | PENDING |
+| 18.16 | Jaguar gameplay preserved | Playing Clone Hero with the Jaguar works as before in Normal and Live modes; no Clone Hero files, driver settings or audio endpoints changed | PENDING |
+| 18.17 | Offline operation | After initial setup, Backstage and Pocket Remix work with the network disconnected | PENDING |
+| 18.18 | Safe Stop and restart | Stop Performance Session closes session-owned apps gracefully as before; no song audio is left playing; restarting returns to the last saved routing and latency settings | PENDING |

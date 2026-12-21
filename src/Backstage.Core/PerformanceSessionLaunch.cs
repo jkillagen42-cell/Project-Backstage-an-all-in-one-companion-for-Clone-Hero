@@ -64,6 +64,36 @@ public static class SessionPlacementText
     }
 }
 
+/// <summary>Text mapping for the audio routing mode shared by Backstage and Pocket Remix Studio.</summary>
+public static class PerformanceRoutingModeText
+{
+    public static readonly string[] Labels =
+    {
+        "Normal Clone Hero",
+        "Live Remix Performance",
+        "Monitoring",
+    };
+
+    public static PerformanceRoutingMode Parse(string? labelOrCode)
+    {
+        if (string.IsNullOrWhiteSpace(labelOrCode)) return PerformanceRoutingMode.NormalCloneHero;
+        var value = labelOrCode.Trim();
+        if (value.StartsWith("live", StringComparison.OrdinalIgnoreCase)) return PerformanceRoutingMode.LiveRemixPerformance;
+        if (value.StartsWith("monitor", StringComparison.OrdinalIgnoreCase)) return PerformanceRoutingMode.Monitoring;
+        if (value.StartsWith("normal", StringComparison.OrdinalIgnoreCase)) return PerformanceRoutingMode.NormalCloneHero;
+        return PerformanceRoutingMode.NormalCloneHero;
+    }
+
+    public static string ToLabel(PerformanceRoutingMode mode) => mode switch
+    {
+        PerformanceRoutingMode.LiveRemixPerformance => Labels[1],
+        PerformanceRoutingMode.Monitoring => Labels[2],
+        _ => Labels[0],
+    };
+
+    public static string ToCode(PerformanceRoutingMode mode) => mode.ToString();
+}
+
 /// <summary>
 /// Startup preferences for the one-click Performance Session. They are saved in Backstage's own
 /// config.json and default to the user's last successful configuration.
@@ -76,12 +106,22 @@ public sealed class PerformanceSessionPreferences
     public string CloneHeroWindowPlacement { get; set; } = SessionPlacementText.LeaveAsOpened;
     public string PocketRemixWindowPlacement { get; set; } = SessionPlacementText.LeaveAsOpened;
     public string? LastSuccessfulUtc { get; set; }
+    /// <summary>Audio routing mode: NormalCloneHero, LiveRemixPerformance or Monitoring.</summary>
+    public string PerformanceRoutingMode { get; set; } = nameof(Backstage.Core.GhostPerformer.PerformanceRoutingMode.NormalCloneHero);
+    /// <summary>Watch Clone Hero's currentsong.txt metadata export for song changes.</summary>
+    public bool WatchCurrentSong { get; set; } = true;
+    /// <summary>Prepare the detected chart automatically. Manual selection always stays available.</summary>
+    public bool AutoPrepareCloneHeroSong { get; set; } = true;
+    /// <summary>Optional override path for currentsong.txt; empty uses the detected Clone Hero locations.</summary>
+    public string? CurrentSongFilePath { get; set; }
 
     public void Normalize()
     {
         CloneHeroWindowPlacement = SessionPlacementText.Normalize(CloneHeroWindowPlacement);
         PocketRemixWindowPlacement = SessionPlacementText.Normalize(PocketRemixWindowPlacement);
         LastSuccessfulUtc = string.IsNullOrWhiteSpace(LastSuccessfulUtc) ? null : LastSuccessfulUtc!.Trim();
+        PerformanceRoutingMode = PerformanceRoutingModeText.ToCode(PerformanceRoutingModeText.Parse(PerformanceRoutingMode));
+        CurrentSongFilePath = string.IsNullOrWhiteSpace(CurrentSongFilePath) ? null : CurrentSongFilePath!.Trim();
     }
 }
 
