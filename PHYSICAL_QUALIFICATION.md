@@ -7,15 +7,17 @@ commit with each result. ISO dates; one result row per test.
 
 Statuses: PENDING / PASSED / FAILED / N-A (with reason).
 
+**Owner-reported hardware context (2026-12-21 message, not yet verified through Backstage):** PDP Xbox One Fender Jaguar (VID_0E6F&PID_0170, firmware v6.02) paired wirelessly with the slim Xbox Wireless Adapter (VID_045E&PID_02FE); Windows shows the Jaguar as a child of the adapter; the guitar light is solid; the adapter also connected a regular Xbox controller; firmware recovery completed its native write and Windows then detected the normal Jaguar (do not flash again). Clone Hero v1.1.0.6169 is installed at `C:\Games\CloneHero-v1.1.0.6169\` (older install `C:\Program Files\Clone Hero\`) and launches. Rows marked PASSED (owner-reported) come only from that message; they still need a recorded Backstage or Clone Hero observation before the agent can call them confirmed. Backstage-side rows stay PENDING.
+
 ## 1. Rock Band 4 Fender Jaguar guitar
 
 | # | Test | Pass criteria | Status |
 | --- | --- | --- | --- |
-| 1.1 | Guitar powers on with fresh batteries | Xbox button light turns on | PENDING |
-| 1.2 | Pairs with the Xbox Wireless Adapter (adapter button first, then guitar sync) | Adapter and guitar lights go solid | PENDING |
+| 1.1 | Guitar powers on with fresh batteries | Xbox button light turns on | PASSED (owner-reported, 2026-12-21; light solid after pairing) |
+| 1.2 | Pairs with the Xbox Wireless Adapter (adapter button first, then guitar sync) | Adapter and guitar lights go solid | PASSED (owner-reported, 2026-12-21: wirelessly paired; Windows shows Jaguar as child of VID_045E&PID_02FE) |
 | 1.3 | Windows lists an `Xbox compatible game controller` after pairing | Device appears in Windows Settings | PENDING |
 | 1.4 | Clone Hero v1.1+ reads the Jaguar natively | Frets/strums register in Clone Hero input view without RB4InstrumentMapper | PENDING |
-| 1.5 | Firmware update need determined by the pairing/input test | Only updated if pairing fails; official tool used; decision recorded | PENDING |
+| 1.5 | Firmware update need determined by the pairing/input test | Only updated if pairing fails; official tool used; decision recorded | N-A for further updates: owner reports firmware v6.02 and a completed native firmware recovery write (2026-12-21); do not flash again. Backstage pairing gate still to be observed. |
 | 1.6 | Whammy, tilt and pickup switch travel and centre | Analog values behave in Clone Hero/`joy.cpl` | PENDING |
 
 ## 2. Xbox Wireless Adapter for Windows

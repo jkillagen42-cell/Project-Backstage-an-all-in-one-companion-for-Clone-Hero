@@ -57,7 +57,7 @@ public sealed partial class MainViewModel
             catch { /* non-fatal for the host */ }
 
             GhostEventLog = "";
-            GhostStatus = "Loopback API running on 127.0.0.1 only. The clock is metadata-only until an anchor is sent; no physical audio capture adapter is built yet. Pocket Remix Studio can now discover this session automatically.";
+            GhostStatus = "Loopback API running on 127.0.0.1 only. The clock is metadata-only until an anchor is sent. Read-only audio capture is available separately; it shows levels and onsets and does not anchor the clock by itself. Pocket Remix Studio can now discover this session automatically.";
             RefreshGhostState();
         }
         catch (Exception ex)
@@ -78,6 +78,7 @@ public sealed partial class MainViewModel
         host.EventPublished -= OnGhostEventPublished;
         _ghostHost = null;
         _ghostSession = null;
+        await StopGhostCaptureAsync(null);
         try
         {
             await host.StopAsync();
@@ -233,6 +234,119 @@ public sealed partial class MainViewModel
         {
             GhostStatus = "Could not open Pocket Remix Studio: " + ex.Message;
         }
+    }
+
+    // ---------- Read-only audio capture (WASAPI loopback on Windows, Pulse/PipeWire monitor on Linux) ----------
+
+    private IAudioCaptureSource? _audioCapture;
+    private CancellationTokenSource? _audioCaptureCts;
+    private Task? _audioCaptureTask;
+    private long _audioCaptureBlocks;
+    private long _audioCaptureFrames;
+    private double _audioCapturePeak;
+    private double _audioCaptureRms;
+    private double _audioCaptureLastMs;
+    private int _audioCaptureOnsets;
+    private AudioOnsetCounter? _audioOnsetCounter;
+
+    [ObservableProperty] private string ghostCaptureStatus = "Audio capture is stopped. It reads the default output only: WASAPI loopback on Windows, a PulseAudio/PipeWire monitor on Linux. It never plays or changes a device.";
+    [ObservableProperty] private string ghostCaptureInfo = "";
+
+    [RelayCommand]
+    private async Task GhostStartCaptureAsync()
+    {
+        if (_ghostHost is null || _ghostSession is null) { GhostCaptureStatus = "Start the loopback API first."; return; }
+        if (_audioCapture is not null) { GhostCaptureStatus = "Audio capture is already running: " + _audioCapture.Info.Name; return; }
+        IAudioCaptureSource? source = null;
+        try
+        {
+            source = AudioCaptureSources.CreateDefault();
+            GhostCaptureInfo = source.Info.Name + " | platform: " + source.Info.Platform + " | loopback: " + (source.Info.IsLoopback ? "yes" : "no") + (source.Info.IsSimulated ? " | SIMULATED" : "");
+            await source.StartAsync();
+            _audioCapture = source;
+            _audioCaptureCts = new CancellationTokenSource();
+            _audioCaptureBlocks = 0;
+            _audioCaptureFrames = 0;
+            _audioCapturePeak = 0;
+            _audioCaptureRms = 0;
+            _audioCaptureLastMs = 0;
+            _audioCaptureOnsets = 0;
+            _audioOnsetCounter = new AudioOnsetCounter();
+            GhostCaptureStatus = "Audio capture running: " + source.Info.Name + ". " + source.Info.Note + " The playback clock stays metadata-only; levels and onsets are status only and do not anchor a chart position.";
+            _audioCaptureTask = RunAudioCaptureAsync(source, _audioCaptureCts.Token);
+        }
+        catch (Exception ex)
+        {
+            if (source is not null) { try { await source.DisposeAsync(); } catch { } }
+            _audioCapture = null;
+            GhostCaptureStatus = "Could not start audio capture: " + ex.Message;
+        }
+    }
+
+    private async Task RunAudioCaptureAsync(IAudioCaptureSource source, CancellationToken token)
+    {
+        try
+        {
+            while (!token.IsCancellationRequested)
+            {
+                var block = await source.ReadAsync(token);
+                if (block is null)
+                {
+                    if (_audioCapture == source)
+                    {
+                        var error = source switch
+                        {
+                            WasapiLoopbackCaptureSource w when !string.IsNullOrWhiteSpace(w.LastError) => w.LastError,
+                            LinuxMonitorCaptureSource l when !string.IsNullOrWhiteSpace(l.LastError) => l.LastError,
+                            _ => null,
+                        };
+                        GhostCaptureStatus = "Audio capture stopped: the source ended" + (error is null ? "." : " (" + error + ").");
+                    }
+                    break;
+                }
+                _audioCaptureBlocks++;
+                _audioCaptureFrames += block.Samples.Length / Math.Max(1, block.Channels);
+                var levels = AudioLevelMeter.Measure(block.Samples);
+                if (levels.Peak > _audioCapturePeak) _audioCapturePeak = levels.Peak;
+                _audioCaptureRms = levels.Rms;
+                _audioCaptureLastMs = block.CapturedAtMs;
+                if (_audioOnsetCounter is not null) _audioCaptureOnsets += _audioOnsetCounter.Observe(block);
+                if (_audioCapture == source && _audioCaptureBlocks % 5 == 0)
+                    GhostCaptureStatus = "Capturing " + source.Info.Name + ": " + _audioCaptureBlocks + " block(s), " + _audioCaptureFrames + " frame(s), level " + _audioCaptureRms.ToString("0.000") + " RMS (peak " + _audioCapturePeak.ToString("0.000") + "), " + _audioCaptureOnsets + " onset(s), at " + (_audioCaptureLastMs / 1000.0).ToString("0.0") + " s. Status only; the playback clock is not anchored from capture.";
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            if (_audioCapture == source) GhostCaptureStatus = "Audio capture stopped: " + ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private async Task GhostStopCaptureAsync()
+    {
+        await StopGhostCaptureAsync("Audio capture stopped. The source was closed; no audio device setting was changed.");
+    }
+
+    private async Task StopGhostCaptureAsync(string? status)
+    {
+        var source = _audioCapture;
+        var cts = _audioCaptureCts;
+        var task = _audioCaptureTask;
+        _audioCapture = null;
+        _audioCaptureCts = null;
+        _audioCaptureTask = null;
+        if (source is null)
+        {
+            if (status is not null) GhostCaptureStatus = status;
+            return;
+        }
+        try { cts?.Cancel(); } catch { }
+        try { await source.StopAsync(); } catch { }
+        if (task is not null) { try { await task; } catch { } }
+        try { await source.DisposeAsync(); } catch { }
+        cts?.Dispose();
+        if (status is not null) GhostCaptureStatus = status;
     }
 
     [ObservableProperty] private string ghostLocalEndpointInfo = "";

@@ -303,7 +303,7 @@
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
                         <TextBlock Text="Live input test" Style="{StaticResource SectionHeader}" />
-                        <TextBlock Text="Simulated lab: software only. XInput live test: reads the virtual Xbox 360 controller created by RB4InstrumentMapper in ViGEmBus mode. Clone Hero v1.1 native input is not exposed to XInput. Physical input is unverified." Foreground="{StaticResource CreamDim}" />
+                        <TextBlock Text="Simulated lab: software only. XInput live test: reads the virtual Xbox 360 controller created by RB4InstrumentMapper in ViGEmBus mode. Clone Hero v1.1 reads native Xbox One guitars through Windows GameInput; check those in Clone Hero's input viewer. Physical input is unverified." Foreground="{StaticResource CreamDim}" TextWrapping="Wrap" />
                         <WrapPanel Margin="0,8,0,0">
                             <Button Content="Start simulated test" Command="{Binding StartSimulatedLiveTestCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
                             <Button Content="Start XInput live test" Command="{Binding StartXInputTestCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
@@ -423,7 +423,7 @@
         <DataTemplate x:Key="GhostTemplate">
             <StackPanel>
                 <TextBlock Text="Ghost Performer" Style="{StaticResource Title}" />
-                <TextBlock Text="Loopback-only ghost/v1 API, clock anchors, route claims and MIDI intents. The session starts simulated and metadata-only; no physical audio capture adapter is built yet." Style="{StaticResource Subtitle}" />
+                <TextBlock Text="Loopback-only ghost/v1 API, clock anchors, route claims and MIDI intents. The session starts metadata-only. Audio capture is read-only and stays labelled until it is tested on the target PC." Style="{StaticResource Subtitle}" />
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
                         <TextBlock Text="Loopback API" Style="{StaticResource SectionHeader}" />
@@ -456,6 +456,19 @@
                         </WrapPanel>
                         <TextBlock Text="{Binding GhostRouteText}" Foreground="{StaticResource Gold}" Margin="0,4,0,0" />
                         <TextBlock Text="Route claims are a policy plan (one playback owner, muted others, loopback feedback and clipping risk). They do not change an audio device or mute another app." Foreground="{StaticResource CreamDim}" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Audio capture (read-only)" Style="{StaticResource SectionHeader}" />
+                        <WrapPanel>
+                            <Button Content="Start audio capture" Command="{Binding GhostStartCaptureCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                            <Button Content="Stop audio capture" Command="{Binding GhostStopCaptureCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" />
+                        </WrapPanel>
+                        <TextBlock Text="{Binding GhostCaptureInfo}" Foreground="{StaticResource Gold}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding GhostCaptureStatus}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                        <TextBlock Text="Windows reads the default playback device with WASAPI loopback (the system mix, not one app). Linux reads the default output's PulseAudio/PipeWire monitor through pactl and parec. Both are read-only, experimental and unverified until tested on that PC." Foreground="{StaticResource CreamDim}" Margin="0,4,0,0" TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
 

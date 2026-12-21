@@ -1,6 +1,6 @@
 # GHOST_PERFORMER.md — Ghost Performer Architecture
 
-Status: the architecture is selected **[PROPOSED]**; the first core module, session contract, CLI lab and synthetic tests are verified by CI at `235a29f` [CONFIRMED; GitHub Actions] and remain **[EXPERIMENTAL]** in scope. The loopback HTTP host, token file, event stream, client, Ghost Performer screen and Controller Center are verified by CI at `46807c1` [CONFIRMED] and remain **[EXPERIMENTAL]**. Physical hardware, Clone Hero gameplay and target-PC audio latency remain **UNVERIFIED**.
+Status: the architecture is selected **[PROPOSED]**; the first core module, session contract, CLI lab and synthetic tests are verified by CI at `235a29f` [CONFIRMED; GitHub Actions] and remain **[EXPERIMENTAL]** in scope. The loopback HTTP host, token file, event stream, client, Ghost Performer screen and Controller Center are verified by CI at `46807c1` [CONFIRMED] and remain **[EXPERIMENTAL]**. On 2026-12-21 the read-only audio capture adapters (Windows WASAPI loopback, Linux PulseAudio/PipeWire monitor through `pactl`/`parec`), the simulated capture source, the CLI `audio-capture` command, the Ghost Performer capture card and automatic real-device MIDI reconnect were added and compile in the workspace; Core tests pass there (181 passed) and simulated capture ran, but live capture on real Windows/Linux audio servers, real MIDI reconnect, physical hardware, Clone Hero gameplay and target-PC audio latency remain **UNVERIFIED** until tested on those machines.
 
 Tags: **[CONFIRMED]** · **[REPORTED]** · **[ASSUMPTION]** · **[EXPERIMENTAL]** · **[PROPOSED]**.
 
@@ -55,7 +55,7 @@ Implemented loopback host [EXPERIMENTAL; CI pending]:
 - `POST /ghost/v1/midi/intent` requires `action` (a `PerformanceAction` name); `deviceId` defaults to `ghost-api`, `pressed` to true, `value` to 1 or 0. The host accepts an intent only when a MIDI device is connected and the named device is connected or is `ghost-api`; otherwise it returns 200 with `accepted: false` and a reason. Accepted intents publish a virtual `MidiActionEvent` (`IsVirtual: true`, source `ghost-api`) [PROPOSED host policy].
 - `GhostApiClient` (same file) is the matching loopback client: token header, 10 s per-request timeout for state/anchors/route/intents, and an SSE reader for events.
 - `Backstage.Cli ghost-host [--port N]` runs the host with a simulated session (metadata-only clock, virtual Nektar Impact LX25+) and prints the URL and token file path.
-- The Backstage **Ghost Performer** screen starts/stops the host, sends a manual tap correction, claims route policies for Clone Hero, Pocket Remix and Ghost Performer capture, sends MIDI intents, disconnects/reconnects the simulated MIDI device, shows the event log and the state JSON, and opens Pocket Remix Studio's public PWA at `https://jkillagen42-cell.github.io/pocket-remix-studio-app/` [CONFIRMED, Pocket Remix README]. No physical audio capture adapter is built; the clock starts metadata-only.
+- The Backstage **Ghost Performer** screen starts/stops the host, sends a manual tap correction, claims route policies for Clone Hero, Pocket Remix and Ghost Performer capture, sends MIDI intents, disconnects/reconnects the simulated MIDI device, shows the event log and the state JSON, and opens Pocket Remix Studio's public PWA at `https://jkillagen42-cell.github.io/pocket-remix-studio-app/` [CONFIRMED, Pocket Remix README]. The clock starts metadata-only. A read-only **Audio capture** card starts/stops the platform capture source and shows source name, block and frame counts, RMS/peak level and onset count; it states that levels and onsets are status only and do not anchor the clock by itself [EXPERIMENTAL; built 2026-12-21, live capture unverified].
 - Pocket Remix Studio added its own ghost/v1 client in its own repository (`js/ghost-client.js`, commit `0de7bcf`, cached in `sw.js` and exposed on `window.pocketRemixStudio`); only the documented protocol is shared, never source code. It is not wired into the Pocket Remix UI or MIDI engine yet. Its CI was still running when this was written [pending].
 
 Bind to `127.0.0.1` only. Use a random per-run token file readable only by the user. No cloud endpoint, account or telemetry. [PROPOSED]
@@ -83,9 +83,11 @@ Order of preference [PROPOSED]:
 - Every estimate carries its source, confidence, drift, offset, fallback and a plain-English note.
 
 Capture sources are read-only:
-- Windows: a WASAPI loopback render capture, with a system-mix limit explained in the UI [CONFIRMED that it is a mix, not per-process].
-- Linux: a PulseAudio/PipeWire monitor source [REPORTED].
-- Virtual testing: generated synthetic audio and a deterministic capture copy [EXPERIMENTAL].
+- Windows: a WASAPI loopback render capture, with a system-mix limit explained in the UI [CONFIRMED that it is a mix, not per-process]. Built as `WasapiLoopbackCaptureSource` in `Backstage.Platform/AudioCaptureSources.cs`: shared-mode loopback of the default playback device, 32-bit float or 16-bit PCM mix format, built-in COM interop, no added package [EXPERIMENTAL; compiled in the workspace 2026-12-21, never run on Windows yet].
+- Linux: a PulseAudio/PipeWire monitor source [REPORTED]. Built as `LinuxMonitorCaptureSource`: `pactl get-default-sink` + `pactl list short sources` to pick the default sink's `.monitor` source, then `parec --format=float32le --rate=48000 --channels=2 --raw`; when `pactl`/`parec` or an audio server is absent it explains why it cannot start [EXPERIMENTAL; discovery and parser unit-tested, live capture not run because the workspace VM has no audio server].
+- Virtual testing: generated synthetic audio and a deterministic capture copy [EXPERIMENTAL]. `SimulatedAudioCaptureSource` generates 440 Hz bursts and silence and is labelled SIMULATED; `Backstage.Cli audio-capture --simulated` ran in the workspace (10 blocks, 48,000 frames, peak 0.300, 2 onsets) [CONFIRMED; workspace run 2026-12-21].
+- Common interface: `IAudioCaptureSource` (`StartAsync`, `ReadAsync`, `StopAsync`) with `AudioCaptureBlock`, `AudioLevelMeter`, `AudioOnsetCounter` and `PulseAudioParsing` in `Backstage.Core/GhostPerformer/AudioCapture.cs` [EXPERIMENTAL]. `Backstage.Cli audio-capture [--probe] [--seconds N] [--simulated] [--device NAME] [--json]` runs a source headless.
+- Automatic real-device MIDI reconnect (Controller Center live MIDI test): `MidiReconnectWatch` polls the winmm device list once per second; on disappearance it releases held notes and closes the port, and when the same device name returns it reopens the port with the original logical device key so the MIDI profile keeps applying [EXPERIMENTAL; unit-tested with synthetic presence lists, real Nektar LX25+ unplug/replug unverified].
 - No memory reads, injection, OCR, or executable patching.
 
 If precise sync cannot be reached, Backstage keeps working in manual-tap or metadata-only mode and labels it clearly. [PROPOSED]
@@ -148,13 +150,12 @@ Implemented synthetic tests are in `tests/Backstage.Core.Tests/GhostPerformerTes
 - Simulated MIDI discovery and reconnect, bounded live event diagnostics, a software latency estimate and assumed five-fret/six-fret Clone Hero templates are tested in `GhostMidiLabTests.cs`; physical Nektar LX25+, MIDI driver and Clone Hero latency remain unverified. [EXPERIMENTAL; CI passed at `2deb995`]
 
 Still needed before large implementation [PROPOSED]:
-- Local API host and client contract tests.
-- Windows WASAPI loopback adapter and Linux Pulse/PipeWire monitor adapter, each labelled simulated until run on a real PC.
+- Run the built Windows WASAPI loopback and Linux monitor adapters on real audio servers and record the results; both are unverified live.
 - Synthetic full-song timing runs with jitter, dropped blocks, silence and repeated sections.
 - Virtual MIDI device end-to-end runs through the CLI.
 - Pocket Remix client compatibility run on Windows and Linux.
-- Backstage UI screen and keyboard navigation checks.
-- Physical Nektar LX25+, Jaguar/adapter, Clone Hero gameplay and target-PC latency checks. None of these are verified yet.
+- Backstage UI screen and keyboard navigation checks on Windows (including the new audio capture card).
+- Physical Nektar LX25+ (including automatic reconnect), Jaguar/adapter, Clone Hero gameplay and target-PC latency checks. None of these are verified yet.
 
 ---
 
@@ -165,7 +166,7 @@ Still needed before large implementation [PROPOSED]:
 | G0 (this change) | Fix the existing baseline, add the cross-platform Ghost Performer core types and synthetic tests, and record this design. | CI passes for the core tests; no hardware claim. |
 | G1 | Local API host in the CLI and Backstage, token file, versioned JSON contract, state/event endpoints. | Contract tests between host and a simulated client. CI passed at `46807c1`; Pocket Remix client added separately, not wired yet. |
 | G2 | Backstage Ghost Performer screen: sync source/quality/fallback, manual correction, offset, MIDI Learn, profile import/export, route plan. | Core + Windows tests; UI checks at 1080p/1440p. |
-| G3 | Windows WASAPI loopback adapter and Linux monitor adapter behind a capture interface. | Synthetic and live capture runs labelled by platform. |
+| G3 | Windows WASAPI loopback adapter and Linux monitor adapter behind a capture interface. | Synthetic and live capture runs labelled by platform. Status 2026-12-21: built behind `IAudioCaptureSource`; simulated CLI run passed; live capture runs on Windows and Linux are still pending. |
 | G4 | Pocket Remix client for the documented API, with duplicate-playback guard. | Pocket Remix test run and manual check; its own license and code stay separate. |
 | G5 | Virtual MIDI lab and end-to-end synthetic gameplay qualification. | Recorded test results and a qualification report. |
 | G6 | Optional iPhone remote control over the same local API; physical hardware qualification. | Physical test notes, kept separate from simulated results. |
@@ -177,4 +178,5 @@ Still needed before large implementation [PROPOSED]:
 - Backstage stays GPL-3.0-or-later. No new dependencies were added for the core module.
 - Pocket Remix Studio is `UNLICENSED`; only the documented protocol is shared, not source.
 - The local API is loopback only; no external network call, account, telemetry or paid service is added.
+- Audio capture is read-only and stays in memory for level/onset status; nothing captured is written to disk, played back or sent anywhere. No new dependencies were added for the capture adapters (built-in .NET channels and COM interop; `pactl`/`parec` are existing system tools on Linux).
 - Clone Hero is observed only through its documented metadata export and read-only system audio capture. Its program files are never modified.

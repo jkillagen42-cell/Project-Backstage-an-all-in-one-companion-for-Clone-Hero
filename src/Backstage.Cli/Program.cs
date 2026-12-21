@@ -23,13 +23,14 @@ public static class Program
                 "diagnostics" => Diagnostics(),
                 "search" => await SearchAsync(rest),
                 "install" => await InstallAsync(rest),
-                "library" => Library(),
+                "library" => Library(rest),
                 "backup-settings" => BackupSettings(),
                 "update-check" => await UpdateCheckAsync(rest),
                 "update" => await UpdateAsync(rest),
                 "rollback" => await RollbackAsync(rest),
                 "ghost-lab" => GhostLab(rest),
                 "ghost-host" => await GhostHostAsync(rest),
+                "audio-capture" => await AudioCaptureAsync(rest),
                 "controller-center" => ControllerCenter(rest),
                 "package-manifest" => PackageManifest(rest),
                 "version" => Version(),
@@ -72,13 +73,15 @@ public static class Program
               Backstage.Cli search <text> [--page N] [--per-page N]   Search Chorus Encore (one general search)
               Backstage.Cli install <md5> [--no-video] [--force] [--songs <dir>]
                                                                       Download and install a chart
-              Backstage.Cli library                                   Scan the Songs folder and list installed charts
+              Backstage.Cli library [--songs <dir>]                   Scan the Songs folder and list installed charts
               Backstage.Cli backup-settings                           Back up Clone Hero settings, profiles and scores (zip)
               Backstage.Cli update-check [--channel X]                Check GitHub Releases for a Backstage update
               Backstage.Cli update                                    Download the newest Backstage update and restart
               Backstage.Cli rollback [--to X.Y.Z]                     Roll back the installed Backstage to an older release
               Backstage.Cli ghost-lab [--json]                        Run the simulated Ghost Performer lab (no hardware)
               Backstage.Cli ghost-host [--port N]                     Run the loopback-only Ghost Performer API (127.0.0.1)
+              Backstage.Cli audio-capture [--probe] [--seconds N] [--simulated] [--device NAME] [--json]
+                                                                      Read-only audio capture test (WASAPI loopback / Pulse monitor)
               Backstage.Cli controller-center [--model X] [--json]     Read-only Controller Center diagnosis (no changes)
               Backstage.Cli package-manifest <path>                   Validate the installer's Pocket Remix package manifest
               Backstage.Cli version                                   Print the Backstage version
@@ -92,7 +95,18 @@ public static class Program
     private static CloneHeroInstall? FindInstall(BackstageConfig cfg, string? songsOverride)
     {
         var install = GameLocator.Detect(cfg.CloneHeroExePath);
-        if (install is null) return null;
+        if (install is null)
+        {
+            // An explicit --songs folder is enough for headless chart work (install, library scan).
+            if (string.IsNullOrWhiteSpace(songsOverride)) return null;
+            var songsPath = Path.GetFullPath(songsOverride);
+            return new CloneHeroInstall
+            {
+                SongsDir = songsPath,
+                DataDir = Path.GetDirectoryName(songsPath) ?? songsPath,
+                Version = "",
+            };
+        }
         var songs = !string.IsNullOrWhiteSpace(songsOverride) ? songsOverride : cfg.SongsFolderOverride;
         if (string.IsNullOrWhiteSpace(songs)) return install;
         return new CloneHeroInstall
@@ -276,10 +290,13 @@ public static class Program
         return 0;
     }
 
-    private static int Library()
+    private static int Library(List<string> rest)
     {
+        string? songsOverride = null;
+        for (int i = 0; i < rest.Count; i++)
+            if (rest[i] == "--songs" && i + 1 < rest.Count) songsOverride = rest[++i];
         var cfg = LoadConfig();
-        var install = FindInstall(cfg, null);
+        var install = FindInstall(cfg, songsOverride);
         if (install is null) { Console.Error.WriteLine("Clone Hero not found."); return 1; }
         var result = LibraryScanner.Scan(install.SongsDir);
         Console.WriteLine($"Library: {install.SongsDir}");
@@ -476,6 +493,99 @@ public static class Program
             Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(report, options));
         }
         return 0;
+    }
+
+    private static async Task<int> AudioCaptureAsync(List<string> rest)
+    {
+        bool probe = false, simulated = false, json = false;
+        int seconds = 3;
+        string? device = null;
+        for (int i = 0; i < rest.Count; i++)
+        {
+            switch (rest[i])
+            {
+                case "--probe": probe = true; break;
+                case "--simulated": simulated = true; break;
+                case "--json": json = true; break;
+                case "--seconds" when i + 1 < rest.Count: int.TryParse(rest[++i], out seconds); break;
+                case "--device" when i + 1 < rest.Count: device = rest[++i]; break;
+            }
+        }
+        seconds = Math.Clamp(seconds, 1, 30);
+
+        await using IAudioCaptureSource source = simulated
+            ? new SimulatedAudioCaptureSource(realtime: true, maxBlocks: seconds * 10)
+            : OperatingSystem.IsLinux() ? new LinuxMonitorCaptureSource(device) : AudioCaptureSources.CreateDefault();
+
+        if (!json)
+        {
+            Console.WriteLine("Audio capture source: " + source.Info.Name);
+            Console.WriteLine($"  Platform: {source.Info.Platform}; loopback: {(source.Info.IsLoopback ? "yes" : "no")}; simulated: {(source.Info.IsSimulated ? "yes" : "no")}");
+            Console.WriteLine("  " + source.Info.Note);
+        }
+        if (probe)
+        {
+            if (json) Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(source.Info));
+            return 0;
+        }
+
+        try { await source.StartAsync(); }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("ERROR: " + ex.Message);
+            return 1;
+        }
+
+        long blocks = 0, frames = 0;
+        double peak = 0, sumRms = 0;
+        int onsets = 0;
+        var counter = new AudioOnsetCounter();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(seconds));
+        try
+        {
+            while (!cts.IsCancellationRequested)
+            {
+                var block = await source.ReadAsync(cts.Token);
+                if (block is null) break;
+                blocks++;
+                frames += block.Samples.Length / Math.Max(1, block.Channels);
+                var levels = AudioLevelMeter.Measure(block.Samples);
+                if (levels.Peak > peak) peak = levels.Peak;
+                sumRms += levels.Rms;
+                onsets += counter.Observe(block);
+            }
+        }
+        catch (OperationCanceledException) { }
+        await source.StopAsync();
+        double averageRms = blocks > 0 ? sumRms / blocks : 0;
+
+        if (json)
+        {
+            Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new
+            {
+                source = source.Info, blocks, frames, peak, rms = averageRms, onsets,
+                simulated = source.Info.IsSimulated, live = !source.Info.IsSimulated, latencyMeasured = false,
+            }));
+        }
+        else
+        {
+            Console.WriteLine($"Captured {blocks} block(s), {frames} frame(s) in up to {seconds} s: peak {peak:0.000}, average RMS {averageRms:0.000}, {onsets} onset(s).");
+            Console.WriteLine(source.Info.IsSimulated
+                ? "Result: SIMULATED synthetic audio. No real device was captured."
+                : "Result: live adapter run on this machine. Levels and onsets are status only; latency and clock anchoring are not measured here.");
+            if (blocks == 0)
+            {
+                var note = source switch
+                {
+                    WasapiLoopbackCaptureSource w when !string.IsNullOrWhiteSpace(w.LastError) => w.LastError,
+                    LinuxMonitorCaptureSource l when !string.IsNullOrWhiteSpace(l.LastError) => l.LastError,
+                    WasapiLoopbackCaptureSource => "No packets arrived. WASAPI loopback sends data only while the default playback device is playing audio.",
+                    _ => null,
+                };
+                if (note is not null) Console.WriteLine("Capture note: " + note);
+            }
+        }
+        return blocks > 0 ? 0 : 1;
     }
 
     private static int PackageManifest(List<string> rest)

@@ -367,6 +367,75 @@ public class SngTests
         Assert.Contains("File data length", validation.Error);
     }
 
+    /// <summary>
+    /// Builds a synthetic .sng with one indexed file entry. The offset written is
+    /// dataStart + delta, matching the real v1 layout where offsets are absolute file offsets.
+    /// </summary>
+    private static byte[] BuildWithIndexEntry(string entryName, long delta, ulong length, byte[] data)
+    {
+        var baseBytes = SngBuilder.Build(new Dictionary<string, string> { ["name"] = "Indexed Song" });
+        ulong metaLength = BinaryPrimitives.ReadUInt64LittleEndian(baseBytes.AsSpan(26, 8));
+        int prefixLength = checked(34 + (int)metaLength);
+        var nameBytes = Encoding.ASCII.GetBytes(entryName);
+        int indexLength = checked(8 + 1 + nameBytes.Length + 16);
+        long dataStart = checked(prefixLength + 8 + indexLength + 8);
+
+        using var ms = new MemoryStream();
+        ms.Write(baseBytes, 0, prefixLength);
+        Span<byte> tmp = stackalloc byte[8];
+        BinaryPrimitives.WriteUInt64LittleEndian(tmp, (ulong)indexLength);
+        ms.Write(tmp);
+        BinaryPrimitives.WriteUInt64LittleEndian(tmp, 1);
+        ms.Write(tmp);
+        ms.WriteByte((byte)nameBytes.Length);
+        ms.Write(nameBytes);
+        BinaryPrimitives.WriteUInt64LittleEndian(tmp, length);
+        ms.Write(tmp);
+        BinaryPrimitives.WriteUInt64LittleEndian(tmp, (ulong)(dataStart + delta));
+        ms.Write(tmp);
+        BinaryPrimitives.WriteUInt64LittleEndian(tmp, (ulong)data.Length);
+        ms.Write(tmp);
+        ms.Write(data, 0, data.Length);
+        return ms.ToArray();
+    }
+
+    [Fact]
+    public void Accepts_absolute_index_offsets_like_real_sng_files()
+    {
+        // Real files.enchor.us charts store offsets from the start of the file: the first entry's
+        // offset equals the first byte of the file data section.
+        var data = Encoding.ASCII.GetBytes("DATA");
+        var bytes = BuildWithIndexEntry("notes.chart", 0, (ulong)data.Length, data);
+
+        var validation = SngReader.Validate(new MemoryStream(bytes));
+
+        Assert.True(validation.IsValid, validation.Error);
+    }
+
+    [Fact]
+    public void Rejects_index_entry_before_the_file_data_section()
+    {
+        var data = Encoding.ASCII.GetBytes("DATA");
+        var bytes = BuildWithIndexEntry("notes.chart", -1, (ulong)data.Length, data);
+
+        var validation = SngReader.Validate(new MemoryStream(bytes));
+
+        Assert.False(validation.IsValid);
+        Assert.Contains("outside the file data section", validation.Error);
+    }
+
+    [Fact]
+    public void Rejects_index_entry_past_the_file_data_section()
+    {
+        var data = Encoding.ASCII.GetBytes("DATA");
+        var bytes = BuildWithIndexEntry("notes.chart", 0, (ulong)data.Length + 1, data);
+
+        var validation = SngReader.Validate(new MemoryStream(bytes));
+
+        Assert.False(validation.IsValid);
+        Assert.Contains("outside the file data section", validation.Error);
+    }
+
     [Fact]
     public void Rejects_absurd_entry_count()
     {

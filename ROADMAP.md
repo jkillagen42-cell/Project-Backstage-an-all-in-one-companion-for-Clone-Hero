@@ -4,6 +4,8 @@ Tags: **[CONFIRMED]** · **[REPORTED]** · **[ASSUMPTION]** · **[EXPERIMENTAL]*
 
 This roadmap separates what is proven from what must be tested first. Each phase ends with exit criteria. A phase does not start until the previous exit criteria are met or explicitly waived.
 
+**Implementation status (2026-12-21):** CI builds the solution and runs core, Windows-platform and 1080p/1440p UI section tests, and the Windows candidate workflow packs, installs, upgrades and uninstalls a Velopack candidate plus the coordinated Inno Setup bootstrapper (last confirmed baseline `e9fc7ba` [CONFIRMED; GitHub Actions]). In a Linux workspace the Core tests pass (181) and live checks fixed the Chorus Encore client (numeric `chartId`, object issue lists) and real `.sng` validation (absolute index offsets); a real chart was downloaded, installed, de-duplicated and listed by the library scan [CONFIRMED; local run 2026-12-21]. The remaining Phase 1–3 exit criteria are physical: Clone Hero discovery/adapter readout on the target PC, one control-by-control Jaguar test in Backstage and Clone Hero, live audio capture, real MIDI reconnect, and an installed candidate run. Phase 2 Discover/Library exists as a draft UI (search, filters, paging, one-click `.sng` install, library scan, duplicate detection by MD5); playlists, favourites, health report and link-outs from issues #11–#16 are not built yet. Phase 4–5 items (issues #21–#25) are not started. No GitHub Release is published.
+
 ---
 
 ## 1. Prioritised feature list

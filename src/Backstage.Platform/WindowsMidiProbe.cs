@@ -198,6 +198,12 @@ public sealed class MidiInputMonitor : IDisposable
     public int MessageCount => _messageCount;
     public int ActionCount => _actionCount;
 
+    /// <summary>winmm device id of the currently open port.</summary>
+    public uint OpenDeviceId { get; private set; }
+
+    /// <summary>How many times this monitor reopened the same device after a disconnect.</summary>
+    public int ReconnectCount { get; private set; }
+
     public static MidiInputMonitor Open(WindowsMidiProbe.MidiInputDevice device)
     {
         var monitor = new MidiInputMonitor
@@ -206,7 +212,43 @@ public sealed class MidiInputMonitor : IDisposable
             DeviceName = device.Name,
         };
         monitor._port = new MidiInputPort(device.DeviceId, monitor.DeviceKey, monitor.Enqueue);
+        monitor.OpenDeviceId = device.DeviceId;
         return monitor;
+    }
+
+    /// <summary>
+    /// Release held actions and close the port after the device disappears. The logical DeviceKey is
+    /// kept so a later reconnect reuses the same MIDI profile and device history.
+    /// </summary>
+    public void Disconnect()
+    {
+        ReleaseHeld();
+        try { _port?.Dispose(); } catch { }
+        _port = null;
+    }
+
+    /// <summary>
+    /// Reopens this device after it reappears on the winmm list. Matching is by device name, because
+    /// winmm device ids can change when a USB device is unplugged and plugged back in. Messages keep
+    /// the original logical DeviceKey so the engine keeps the same profile.
+    /// </summary>
+    public bool TryReconnect(IReadOnlyList<WindowsMidiProbe.MidiInputDevice> ports)
+    {
+        if (_port is not null) return false;
+        var match = ports.FirstOrDefault(p => string.Equals(p.Name, DeviceName, StringComparison.OrdinalIgnoreCase));
+        if (match is null) return false;
+        try
+        {
+            _port = new MidiInputPort(match.DeviceId, DeviceKey, Enqueue);
+            OpenDeviceId = match.DeviceId;
+            ReconnectCount++;
+            return true;
+        }
+        catch
+        {
+            _port = null;
+            return false;
+        }
     }
 
     /// <summary>Attaches the engine, optional Ghost session and MIDI Learn session used to route messages.</summary>

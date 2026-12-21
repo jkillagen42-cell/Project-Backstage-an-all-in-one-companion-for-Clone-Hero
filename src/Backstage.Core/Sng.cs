@@ -168,12 +168,20 @@ public static class SngReader
 
         ReadExact(stream, sectionLengthBytes);
         ulong fileDataLength = BinaryPrimitives.ReadUInt64LittleEndian(sectionLengthBytes);
-        long availableData = fileLength - stream.Position;
+        // Real .sng v1 files (checked against files.enchor.us, 2026-12-21) store each index
+        // entry's offset as an absolute offset from the start of the file. The first entry starts
+        // at the first byte of the file data section, which is the current stream position.
+        long dataStart = stream.Position;
+        long availableData = fileLength - dataStart;
         if (availableData < 0 || fileDataLength != (ulong)availableData)
             throw new SngFormatException("File data length does not match the file size.");
+        var dataStartOffset = (ulong)dataStart;
         foreach (var entry in fileEntries)
         {
-            if (entry.Offset > fileDataLength || entry.Length > fileDataLength - entry.Offset)
+            if (entry.Offset < dataStartOffset)
+                throw new SngFormatException("A file index entry points outside the file data section.");
+            var relative = entry.Offset - dataStartOffset;
+            if (relative > fileDataLength || entry.Length > fileDataLength - relative)
                 throw new SngFormatException("A file index entry points outside the file data section.");
         }
 

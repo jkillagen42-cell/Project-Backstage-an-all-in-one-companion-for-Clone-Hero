@@ -4,9 +4,9 @@ Read this file before you change anything in this repository.
 
 ## 1. Current state
 
-- Phase 1 implementation is underway against the six user-requested milestones; the first-song flow is still in progress.
-- .NET 8, WPF, SQLite and Velopack drafts exist under `src/` with tests under `tests/` [EXPERIMENTAL]. The solution builds and the core and Windows-platform tests pass in CI on Windows, and the core tests pass in CI on Ubuntu, for commit `235a29f` [CONFIRMED; GitHub Actions].
-- Physical Jaguar, Xbox Wireless Adapter and MIDI-controller checks remain unverified; never imply hardware compatibility without a test result.
+- Implementation is underway against the six user-requested milestones; the first-song flow and physical verification are still in progress.
+- .NET 8, WPF, SQLite and Velopack drafts exist under `src/` with tests under `tests/` [EXPERIMENTAL]. The solution builds and the core, Windows-platform and UI section tests pass in CI on Windows, and the core tests pass in CI on Ubuntu; the Windows candidate workflow packs, installs, upgrades and uninstalls a candidate. Baseline CI passed on `e9fc7ba` [CONFIRMED; GitHub Actions]. On 2026-12-21 live checks in a Linux workspace fixed the Chorus Encore client (numeric `chartId`, object issue lists) and real `.sng` index offsets, added automatic MIDI reconnect and read-only audio capture adapters; core tests passed (181) there [CONFIRMED; local run], and CI on that change must be checked in `SESSION_STATE.md`.
+- Physical Jaguar, Xbox Wireless Adapter and MIDI-controller checks remain unverified through Backstage; never imply hardware compatibility without a test result. Owner-reported pairing facts live in `RESEARCH.md` and `PHYSICAL_QUALIFICATION.md` and are tagged REPORTED.
 - The product remains Windows 11 first, free, local-first and open source (GPL-3.0-or-later).
 - The previous Phase 0-only gate is superseded by the user's explicit request to continue implementation. Follow the six milestones in order and keep unsupported behavior clearly unverified.
 
@@ -65,9 +65,9 @@ Application code is drafted under `src/`; core and Windows-platform tests are un
 ## 6. Known constraints of this workspace
 
 - Use the maintainer-selected existing origin and branch; do not create another repository or change visibility.
-- This workspace has no local shell/build runner. Do not claim source was built or tested unless CI or another execution result proves it.
+- A Linux workspace may have a .NET 8 SDK but no Windows desktop or hardware. There, `dotnet build Backstage.sln -c Release -p:EnableWindowsTargeting=true` compiles the whole solution and `dotnet test tests/Backstage.Core.Tests/...` runs the portable tests; WPF, Platform and UI tests need Windows CI. Do not claim WPF or hardware behavior ran unless a CI or target-PC result proves it.
 - Commit, push, publish issues or releases only when the maintainer authorizes them. Publish a release only after its build and verification checks pass.
-- Physical hardware checks are pending. Do not change devices, pair hardware or install software without the user's request.
+- Physical hardware checks need the target PC. Give the owner one physical instruction at a time. Do not flash Jaguar firmware again, and do not change drivers or registry settings without a verified need.
 
 ## 7. Open questions to check before coding
 

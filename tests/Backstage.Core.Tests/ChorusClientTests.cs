@@ -79,6 +79,89 @@ public class ChorusClientTests
     }
 
     [Fact]
+    public async Task Numeric_chartId_and_year_from_the_live_api_are_parsed()
+    {
+        // Shape captured from api.enchor.us/v1/search on 2026-12-21: chartId is a number (393408).
+        const string liveShape = """
+        {
+          "found": 769, "out_of": 769, "page": 1, "search_time_ms": 12,
+          "data": [{
+            "ordering": 1, "encoderVersion": 29, "name": "FUNK FIGHT", "artist": "DOMi vs. Louis Cole",
+            "album": "FUNK FIGHT", "genre": "Electro Funk", "year": "2017", "chartName": null,
+            "chartId": 393408, "songId": null, "groupId": 1234, "albumArtMd5": "abcdef0123456789abcdef0123456789",
+            "md5": "4f6cd847a087412c9bef11e649db8d58", "chartHash": "Eyi6ottSf0MFIDU3tCHa76WYdm31y2N3Xvew30yJ_Os=",
+            "charter": "OHM", "song_length": 191500, "diff_guitar": 4, "diff_bass": 3, "diff_drums": -1,
+            "diff_keys": -1, "diff_guitarghl": -1, "preview_start_time": 30000, "icon": "icon.png",
+            "hasVideoBackground": true, "modifiedTime": "2023-09-16T20:18:07.000Z",
+            "folderIssues": [], "metadataIssues": [],
+            "notesData": {"instruments": ["guitar"], "drumType": null, "hasSoloSections": true, "hasLyrics": false,
+              "hasVocals": false, "hasForcedNotes": false, "hasTapNotes": true, "hasOpenNotes": false, "has2xKick": false,
+              "hasFlexLanes": false, "chartIssues": [], "noteCounts": [], "maxNps": [], "trackHashes": [],
+              "tempoMapHash": "x", "tempoMarkerCount": 100, "effectiveLength": 191000}
+          }]
+        }
+        """;
+        var handler = new DelegateHandler((_, _) => Json(201, liveShape));
+        using var client = Create(handler);
+
+        var res = await client.SearchAsync("Funk", page: 1, perPage: 10);
+
+        var c = Assert.Single(res.Data);
+        Assert.Equal("393408", c.ChartId);
+        Assert.Equal("2017", c.Year);
+        Assert.Equal("FUNK FIGHT", c.Name);
+        Assert.Equal("DOMi vs. Louis Cole", c.Artist);
+        Assert.Equal("4f6cd847a087412c9bef11e649db8d58", c.Md5);
+        Assert.True(c.HasVideoBackground);
+        Assert.False(c.HasIssues);
+        Assert.Equal("https://files.enchor.us/4f6cd847a087412c9bef11e649db8d58.sng", c.GetSngUrl());
+    }
+
+    [Fact]
+    public async Task Numeric_year_and_null_chartId_are_read()
+    {
+        var handler = new DelegateHandler((_, _) => Json(201,
+            """{"found":1,"out_of":1,"page":1,"data":[{"chartId":null,"md5":"a","name":"N","year":1999}]}"""));
+        using var client = Create(handler);
+        var res = await client.SearchAsync("t");
+        Assert.Null(res.Data[0].ChartId);
+        Assert.Equal("1999", res.Data[0].Year);
+    }
+
+    [Fact]
+    public async Task Issue_objects_from_the_live_api_are_read_and_flagged()
+    {
+        // Shape captured from api.enchor.us/v1/search on 2026-12-21: issue lists hold objects.
+        const string liveShape = """
+        {
+          "found": 1, "out_of": 1, "page": 1, "search_time_ms": 5,
+          "data": [{
+            "chartId": 393031, "md5": "ed07dc2df013a05977f916371fd6eea9", "name": "Objection Funk", "artist": "iteachvader",
+            "folderIssues": [{"folderIssue": "badVideo", "description": "\"video.mp4\" will not work on Linux and should be converted to .webm."}],
+            "metadataIssues": [{"metadataIssue": "missingYear", "description": "Year is missing."}],
+            "notesData": {
+              "instruments": ["guitar"],
+              "chartIssues": [{"instrument": "guitar", "difficulty": "expert", "noteIssue": "badSustainGap", "description": "[01:10.12]: This note is not far enough ahead of the previous sustain."}],
+              "issues": ["legacy string issue"]
+            }
+          }]
+        }
+        """;
+        var handler = new DelegateHandler((_, _) => Json(201, liveShape));
+        using var client = Create(handler);
+
+        var res = await client.SearchAsync("Objection Funk");
+
+        var c = Assert.Single(res.Data);
+        Assert.Equal("393031", c.ChartId);
+        Assert.True(c.HasIssues);
+        Assert.Equal("badVideo: \"video.mp4\" will not work on Linux and should be converted to .webm.", Assert.Single(c.FolderIssues!));
+        Assert.Equal("missingYear: Year is missing.", Assert.Single(c.MetadataIssues!));
+        Assert.Contains("badSustainGap", Assert.Single(c.NotesData!.ChartIssues!));
+        Assert.Equal("legacy string issue", Assert.Single(c.NotesData!.Issues!));
+    }
+
+    [Fact]
     public async Task Empty_search_uses_star()
     {
         var handler = new DelegateHandler((_, _) => Json(201, SampleSearch));

@@ -9,6 +9,8 @@ Tags: **[CONFIRMED]** primary source or direct observation · **[REPORTED]** cre
 
 The requested controller target is a Rock Band 4 Jaguar with the Xbox Wireless Adapter for Windows [REPORTED, user-selected]. No unique device identifiers, local profile details, or machine-specific inventory are retained in this document.
 
+**Owner-reported target-PC status (2026-12-21) [REPORTED, owner message; not yet re-checked by Backstage]:** the PDP Xbox One Fender Jaguar (USB model ID VID_0E6F&PID_0170, firmware v6.02) is paired wirelessly with the slim Xbox Wireless Adapter (VID_045E&PID_02FE). Windows shows the Jaguar as a child device of the adapter, the guitar light is solid, and the adapter also connected a regular Xbox controller. A firmware recovery completed its native write and Windows then detected the normal Jaguar; the owner asks that it not be flashed again. Clone Hero v1.1.0.6169 is installed at `C:\Games\CloneHero-v1.1.0.6169\` and launches (older install: `C:\Program Files\Clone Hero\`). RB4InstrumentMapper is not needed for normal v1.1 play. Clone Hero v1.1 native Xbox One instrument support uses Windows GameInput; the v1.1 release notes list GameInput controller-detection fixes [REPORTED; clonehero.net release notes]. Which Windows input API exposes the adapter-paired Jaguar for read-only monitoring beside Clone Hero is still unverified (Q2/Q4).
+
 - The adapter can be inspected read-only through Windows Plug and Play [PROPOSED; implementation is under test].
 - Adapter status, physical pairing, and Clone Hero input mapping remain **UNVERIFIED** until tested with the actual hardware.
 - Official Harmonix guidance identifies both the Fender Stratocaster and Fender Jaguar as Xbox Wireless Adapter models; the PDP Riffmaster uses its own dongle [CONFIRMED, Harmonix support].
@@ -318,11 +320,13 @@ Source: official API docs at `docs.enchor.us` (v1). All [CONFIRMED]:
   - `modifiedAfter` (date); `hash`, `chartHash`, `trackHash`.
   - Feature filters: `hasSoloSections`, `hasForcedNotes`, `hasOpenNotes`, `hasTapNotes`, `hasLyrics`, `hasVocals`, `hasRollLanes`, `has2xKick`, `hasIssues`, `hasVideoBackground`, `modchart`.
 - Result fields include: `chartId`, `md5`, `chartHash` (BLAKE3), `groupId`, `name`, `artist`, `album`, `genre`, `year`, `charter`, `song_length` (ms), all `diff_*` ratings, `albumArtMd5`, `hasVideoBackground`, `modifiedTime`, and `notesData` (instruments, difficulties, note counts, issues found by `scan-chart`).
+- **Live API shape checked on 2026-12-21** from the workspace (`POST /v1/search` and `/v1/search/advanced`, body includes `"source":"api"`): responses are HTTP 201 JSON. `chartId` is a JSON **number** (for example `393408`), while `md5`, `chartHash`, `year` and the name fields are strings. `folderIssues` entries are objects `{folderIssue, description}`; `notesData.chartIssues` entries are objects `{instrument, difficulty, noteIssue, description}`; `notesData.issues` is an array (strings or objects). `notesData` also carries `drumType`, `hasFlexLanes`, `noteCounts`, `maxNps`, `trackHashes`, `tempoMapHash`, `tempoMarkerCount` and `effectiveLength`. `per_page: 2` returned duplicate rows for the same `chartId`/`md5` with different `modifiedTime`, so result lists can contain repeated charts [CONFIRMED; live responses saved and inspected 2026-12-21]. The client must accept numeric and string ids and object issue entries; older string payloads must still parse.
 - Downloads:
   - Chart: `https://files.enchor.us/<md5>.sng`
   - Without video: `https://files.enchor.us/<md5>_novideo.sng` (exists only if `hasVideoBackground` is true)
   - Album art: `https://files.enchor.us/<albumArtMd5>.jpg`
   - Web page: `https://www.enchor.us/chart/<md5>`
+  - **Live check 2026-12-21:** `https://files.enchor.us/ed07dc2df013a05977f916371fd6eea9.sng` downloaded over HTTPS (8,499,461 bytes; SHA-256 `d2c045d96e171c0a05d5b39b97da2ebb41c7a75b4ec46141a10e88fe3eab9f89`). The file is `.sng` v1: 6-byte magic `SNGPKG`, 4-byte version, 16-byte XOR mask, 8-byte metadata length, length-prefixed metadata, 8-byte file-index length, index, 8-byte file-data length, then file data. **Index entries store `(length, offset)` where `offset` is an absolute offset from the start of the file**: entries were `notes.chart` (101,351 bytes at 980), `album.jpg` (63,432 at 102,331), `video.mp4` (7,050,870 at 165,763) and `song.opus` (1,282,828 at 7,216,633); the data section starts at byte 980 and ends at file size. The earlier reader treated offsets as relative to the data section and rejected every real chart [CONFIRMED; byte-level inspection 2026-12-21]. `metadata` holds `name`, `artist`, `album`, `genre`, `year`, `song_length`, `charter` (may contain Clone Hero color markup such as `<color=#fc2f2f>J</color>`) and other keys [CONFIRMED; same file].
 - Chart files are stored on Cloudflare R2. The website has no accounts, no cookies and no analytics; searches go to `api.enchor.us` and search text can appear in server logs [CONFIRMED, Chorus Encore privacy page].
 - **Backstage must respect the limits.** Use one shared request queue, stay well below 50 requests per 30 seconds (for example 1 request per second), honour `Retry-After` and backoff headers, and cache results locally [PROPOSED].
 
@@ -419,8 +423,8 @@ Genres and years come from each chart's `song.ini`, so they are only as complete
 
 | # | Question | Phase | How to test |
 | --- | --- | --- | --- |
-| Q1 | Which exact RB4 guitar model is in use (Stratocaster, Jaguar)? | Phase 1 | Ask the user, or read the label. Affects firmware instructions and button layout. |
-| Q2 | Does Windows list the paired guitar as a PnP device with a stable ID? | Phase 3 | Pair the guitar, list PnP devices, compare before and after. |
+| Q1 | Which exact RB4 guitar model is in use (Stratocaster, Jaguar)? | Phase 1 | **Answered:** Rock Band 4 Fender Jaguar (owner, 2026-12-21; firmware v6.02). |
+| Q2 | Does Windows list the paired guitar as a PnP device with a stable ID? | Phase 3 | **Partly answered:** owner reports Windows shows the Jaguar as a child of the wireless adapter. Backstage's read-only PnP probe has not yet run on that PC. |
 | Q3 | Does the adapter show `OK` status when plugged into the target Windows system? | Phase 1 | Plug in the adapter, run the read-only PnP check again. |
 | Q4 | Does Clone Hero v1.1.0.6169 auto-map all guitar controls (frets, strum, whammy, tilt) on Windows 11 build 26300? | Phase 3 | Update to v1.1, pair, open the mapper, check each control. |
 | Q5 | Does `CloneHero-Win-x64.zip` extract cleanly to a user folder and run in portable mode? | Phase 1 | Download from official release, verify SHA-1, extract, run. |

@@ -85,7 +85,7 @@ Backstage needs no admin rights in its normal flow [PROPOSED]. Cases where admin
 - **Branch and release protection:** releases are cut from tags on `main`; the workflow uses the repository's `GITHUB_TOKEN` with minimal permissions [PROPOSED].
 - **Dependency hygiene:** pin NuGet versions in `Directory.Packages.props`; commit the lock file; enable NuGet audit for known vulnerabilities; review new packages for licence, maintenance and size before adding [PROPOSED].
 - **Build provenance:** publish SHA-256 checksums of release assets and a release notes body that lists changes [PROPOSED].
-- **Coordinated bootstrapper:** one Inno Setup installer installs Backstage and optionally Pocket Remix Studio [EXPERIMENTAL; CI pending]. Rules:
+- **Coordinated bootstrapper:** one Inno Setup installer installs Backstage and optionally Pocket Remix Studio [EXPERIMENTAL; CI passed at `adc9ee6` and `e9fc7ba`]. Rules:
   - Backstage's setup is bundled and runs per-user without elevation.
   - Pocket Remix Studio is never bundled, copied or relicensed. It is downloaded at install time from its own official GitHub release, only after the user ticks an unchecked, clearly described task.
   - The download must be HTTPS on an official GitHub release host. Its SHA-256 must match a pinned value in `installer/pocket-remix-manifest.json` or an entry in the release's published checksum asset. With no verifiable hash, the optional component is refused and nothing is installed for it. Backstage never invents a hash.
@@ -109,6 +109,7 @@ Backstage needs no admin rights in its normal flow [PROPOSED]. Cases where admin
 | IP address | Naturally visible to Chorus Encore, GitHub and any site opened in the browser. |
 | Local data | Stays in `%LOCALAPPDATA%\Backstage` and the Clone Hero song folder. |
 | Diagnostic bundle | Created only on user request; user reviews it; device IDs masked; never sent automatically [PROPOSED]. |
+| Audio capture (read-only) | Captures only the default output: Windows WASAPI loopback (system mix, not one process) or the Linux default sink's PulseAudio/PipeWire monitor through `pactl`/`parec`. Captured samples stay in memory for RMS/peak and onset status; they are not written to disk, played back or sent over any network [EXPERIMENTAL; adapters built 2026-12-21, live capture unverified]. |
 
 ---
 
@@ -151,6 +152,8 @@ Alternative if the project decides never to reuse GPL code: MIT. Do not mix GPL 
 | Custom Songs Central / Fullcombo / RhythmIdol / charter sites | Content licences vary | Link-out only; no bundling. | Check each source before automated use. |
 
 **Action for every dependency added in code:** record name, version, licence and purpose in `SECURITY.md` (or a generated `THIRD-PARTY-NOTICES.md`) in the same pull request [PROPOSED].
+
+**2026-12-21 note:** the MIDI reconnect watch and the read-only audio capture adapters added no new NuGet package. They use the .NET shared framework (`System.Threading.Channels`, COM interop on Windows) and existing Linux system tools (`pactl`, `parec` from pulseaudio-utils) that are started as child processes [CONFIRMED; `Directory.Packages.props` unchanged].
 
 ### 8.3 Content rules for song sources
 

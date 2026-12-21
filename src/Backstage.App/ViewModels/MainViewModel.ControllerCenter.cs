@@ -26,6 +26,8 @@ public sealed partial class MainViewModel
     private readonly DuplicateInputDetector _duplicateDetector = new();
     private readonly ControllerLatencyProbe _latencyProbe = new();
     private MidiInputMonitor? _liveMidiMonitor;
+    private MidiReconnectWatch? _liveMidiWatch;
+    private long _nextMidiPortCheckMs;
     private DispatcherTimer? _midiPollTimer;
     private IReadOnlyList<WindowsMidiProbe.MidiInputDevice> _midiPorts = Array.Empty<WindowsMidiProbe.MidiInputDevice>();
 
@@ -335,7 +337,7 @@ public sealed partial class MainViewModel
             var states = XInputProbe.PollAll();
             if (states.Count == 0)
             {
-                ControllerLiveStatus = "XInput live test running: no XInput controller found. Start RB4InstrumentMapper (ViGEmBus mode) and click Start. Clone Hero v1.1 native input is not exposed to XInput.";
+                ControllerLiveStatus = "XInput live test running: no XInput controller found. For the legacy path, start RB4InstrumentMapper (ViGEmBus mode, guitar mode) and click Start. Clone Hero v1.1 reads native Xbox One guitars through Windows GameInput; check those in Clone Hero's input viewer. Whether the adapter-paired Jaguar also appears in XInput is untested.";
                 ControllerLiveStateText = "";
                 SetLiveRowsFromXInput(null);
                 return;
@@ -345,7 +347,7 @@ public sealed partial class MainViewModel
             long ms = Environment.TickCount64;
             foreach (var slot in states) ObserveXInputState(slot, ms);
             ControllerLiveStateText = string.Join("\n", states.Select(DescribeXInputState));
-            ControllerLiveStatus = "XInput live test running (" + states.Count + " slot(s) connected). This reads the mapper's virtual controller; physical input is still unverified.";
+            ControllerLiveStatus = "XInput live test running (" + states.Count + " slot(s) connected). With RB4InstrumentMapper running this reads its virtual controller; any other XInput device is labelled with the mapper's guitar layout, so read it as raw input only. Physical input is still unverified.";
             SetLiveRowsFromXInput(state);
         }
         catch (Exception ex)
@@ -934,8 +936,10 @@ public sealed partial class MainViewModel
             var monitor = MidiInputMonitor.Open(port);
             monitor.Attach(engine, _ghostSession, _midiLearn);
             _liveMidiMonitor = monitor;
+            _liveMidiWatch = new MidiReconnectWatch(monitor.DeviceName);
+            _nextMidiPortCheckMs = 0;
             MidiEventText = "";
-            MidiLiveStatus = "Live MIDI test running on \"" + port.Name + "\". Every message is routed through the MIDI engine and shown in the event text; physical MIDI input and latency are unverified.";
+            MidiLiveStatus = "Live MIDI test running on \"" + port.Name + "\". Every message is routed through the MIDI engine and shown in the event text. If the device is unplugged, held notes are released and Backstage reopens the same device when it returns. Physical MIDI input and latency are unverified.";
             _midiPollTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(30) };
             _midiPollTimer.Tick += (_, _) => PollLiveMidi();
             _midiPollTimer.Start();
@@ -966,6 +970,37 @@ public sealed partial class MainViewModel
             _liveMidiMonitor.Dispose();
             _liveMidiMonitor = null;
         }
+        _liveMidiWatch = null;
+    }
+
+    private void CheckLiveMidiPresence()
+    {
+        var monitor = _liveMidiMonitor;
+        var watch = _liveMidiWatch;
+        if (monitor is null || watch is null) return;
+        long now = Environment.TickCount64;
+        if (now < _nextMidiPortCheckMs) return;
+        _nextMidiPortCheckMs = now + 1000; // check the winmm device list once per second
+        try
+        {
+            var ports = WindowsMidiProbe.ListInputs();
+            var state = watch.Update(ports.Select(p => p.Name));
+            if (state == MidiLinkState.WaitingForReconnect && monitor.IsRunning)
+            {
+                monitor.Disconnect();
+                MidiLiveStatus = "MIDI device \"" + monitor.DeviceName + "\" disconnected. Held notes were released. Waiting for the device to reconnect...";
+                return;
+            }
+            if (state == MidiLinkState.Reconnecting && monitor.TryReconnect(ports))
+            {
+                watch.MarkReconnected();
+                MidiLiveStatus = "MIDI device \"" + monitor.DeviceName + "\" reconnected automatically (reconnect " + monitor.ReconnectCount + "). The live test continues with the same device id and MIDI profile.";
+            }
+        }
+        catch (Exception ex)
+        {
+            MidiLiveStatus = "Could not check MIDI device presence: " + ex.Message;
+        }
     }
 
     private void PollLiveMidi()
@@ -973,6 +1008,7 @@ public sealed partial class MainViewModel
         if (_liveMidiMonitor is null) return;
         try
         {
+            CheckLiveMidiPresence();
             var engine = EnsureMidiEngine();
             var monitor = _liveMidiMonitor;
             var emitted = monitor.Pump(message =>
@@ -983,6 +1019,7 @@ public sealed partial class MainViewModel
                 return events;
             });
             if (emitted.Count == 0) return;
+            if (_liveMidiMonitor is null) return;
             MidiEventText = string.Join(", ", emitted.Select(a => a.Action + (a.Pressed ? " on" : " off")
                 + (a.IsContinuous ? " " + a.Value.ToString("0.00") : "")));
             if (_midiLearn is not null && !_midiLearn.IsArmed && _midiProfile is not null)
