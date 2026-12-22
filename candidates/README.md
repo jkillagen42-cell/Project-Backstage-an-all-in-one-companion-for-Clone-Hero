@@ -1,11 +1,11 @@
-# Windows candidates — 2026-12-21
+# Windows candidates — Clone Hero performance bridge (updated 2026-12-22)
 
 Isolated candidates for the Clone Hero performance bridge. Existing installations were not touched.
 
 ## Pocket Remix Studio 2.8.0 (Windows x64, unsigned)
 
-Source commit: `jkillagen42-cell/Pocket-Remix-Studio` branch `feature/performance-bridge-2.8.0` at `e4e7f03`
-(on top of `main` `4493c0c`). Built and smoke-tested on the Windows PC on 2026-12-21.
+Source commit: `jkillagen42-cell/Pocket-Remix-Studio` branch `feature/performance-bridge-2.8.0` at `2baa444`
+(on top of `main` `4493c0c`). Built and smoke-tested on the Windows PC on 2026-12-22.
 
 Direct downloads (public GitHub pre-release `candidate-2.8.0-clonehero`):
 
@@ -18,53 +18,72 @@ Direct downloads (public GitHub pre-release `candidate-2.8.0-clonehero`):
 Release page: <https://github.com/jkillagen42-cell/Pocket-Remix-Studio/releases/tag/candidate-2.8.0-clonehero>
 
 Local copies on this PC: `C:\workspace\Candidates\PocketRemixStudio-2.8.0\` (installer, portable exe,
-`SHA256SUMS.txt`, `source\` ZIP and patch).
+`Unpacked-Test\PocketRemixStudio.exe`, `SHA256SUMS.txt`, `source\` ZIP and patch) and the final combined
+candidate folder `C:\workspace\Candidates\Final-20261222\`.
+
+### What changed on 2026-12-22
+
+- **Responsive Nektar LX25+ dual-bank MIDI changes ported:** `fxBankKnob1`–`fxBankKnob8` and an
+  optional `fxBankFader` control group ("FX bank (Mixer button)"), additive bank learning, a pickup
+  reset when the hardware bank (Inst ↔ Mixer) changes, `lastKnobBank` in the MIDI snapshot, and an
+  unchanged first-CC response with soft takeover off. `tests/fixtures/Nektar-LX25-Final.json` (34
+  learned overrides plus keyboard zone 60–84) and `tests/node/nektar-dualbank.test.mjs` lock it.
+- **Backstage session record compatibility:** accepts both camelCase (`protocol`, `baseUrl`,
+  `tokenFile`) and PascalCase (`Protocol`, `BaseUrl`, `TokenFile`) records via
+  `desktop/ghost-session-record.cjs`, which is included in the packaged app. This fixed real
+  auto-discovery (`Connected: 1 authenticated event-stream client(s) subscribed`).
+- **Running totals:** 53 Node tests pass; standalone Playwright E2E 7/7; Clone Hero E2E 9 sections;
+  packaged Electron smoke test passed (app 2.8.0, `ghostPanel`, 3 routing options, manual-sync note,
+  4 default strips, 5 MIDI profiles).
 
 ### Install and start (without replacing the working Pocket Remix install)
 
 1. Do not overwrite `C:\workspace\PocketRemixStudio-Responsive`.
-2. Portable test: copy `Pocket-Remix-Studio-Portable-2.8.0-x64.exe` to the candidate folder and run it.
-3. Installer test: run `Pocket-Remix-Studio-Setup-2.8.0-x64.exe` and pick a separate install folder, or
-   copy `release\win-unpacked` from a build to a separate folder and run `Pocket Remix Studio.exe`.
-4. Start Backstage 0.1.3 candidate first, confirm the Ghost Performer loopback API is running, then
-   start Pocket Remix 2.8.0. Open the **Clone Hero Performance** panel on the Remix view.
-5. Choose **Live Remix Performance** only when Pocket Remix should play. Lower Clone Hero song and
+2. Easiest: use `C:\workspace\Candidates\Final-20261222\Start Backstage.lnk` (or `Start-Backstage.cmd`),
+   then click **Start Performance Session** in Backstage.
+3. Manual start: run `PocketRemixStudio.exe` from `C:\workspace\Candidates\Final-20261222\PocketRemixStudio-2.8.0\`,
+   or run the installer and pick a separate folder.
+4. Choose **Live Remix Performance** only when Pocket Remix should play. Lower Clone Hero song and
    instrument music volumes to 0 in Clone Hero's own settings to avoid two audible copies.
-6. Synchronization is manual: **Sync start**, **Pause Pocket Remix**, latency slider and nudges.
+5. Synchronization is manual: **Sync start**, **Pause Pocket Remix**, latency slider and nudges.
    There is no automatic clock and drift is not measured.
 
 ### Rollback
 
 Close Pocket Remix 2.8.0 and start the existing `C:\workspace\PocketRemixStudio-Responsive\PocketRemixStudio.exe`
-again. The candidate only adds `prs_clonehero_latency_v1` in local storage and keeps the old profiles
-plus the new built-in `lx25-clonehero` profile. Backstage rollback: close the 0.1.3 candidate and start the
-existing working Backstage executable; the safe-to-delete cache is `%LOCALAPPDATA%\Backstage\ghost\songs`.
+again. The candidate keeps the old profiles plus the new built-in `lx25-clonehero` profile and the
+`prs_clonehero_latency_v1` local-storage key. Backstage rollback: close the candidate and start the
+previous Backstage executable; safe to delete `%LOCALAPPDATA%\Backstage\ghost\songs`.
 
 ## Backstage 0.1.3 (Windows x64)
 
-The branch `freebuff/6858ca9ba666716b4e18b315` adds CORS/preflight headers to the `ghost/v1` host so
-Pocket Remix Studio can call it from Electron and browser origins. Commit `67e13b2`. Built by the existing
-GitHub Actions workflow `windows-candidate.yml` (run `50890274945`: 220 Core tests and 22 Windows platform
-tests passed). Direct downloads (public pre-release `candidate-0.1.3-clonehero`):
+Branch `freebuff/6858ca9ba666716b4e18b315` adds: CORS/preflight on the authenticated loopback `ghost/v1`
+host; camelCase `ghost/session.json` (still reads PascalCase); Browse accepts `Pocket Remix Studio.exe`
+and `PocketRemixStudio.exe` and opens in the saved folder; a second launch exits quietly.
 
-- Installer: <https://github.com/jkillagen42-cell/Project-Backstage-an-all-in-one-companion-for-Clone-Hero/releases/download/candidate-0.1.3-clonehero/BackstageStudio-Setup-0.1.3.exe>
+Direct downloads (public pre-release `candidate-0.1.3-clonehero`):
+
 - Portable ZIP: <https://github.com/jkillagen42-cell/Project-Backstage-an-all-in-one-companion-for-Clone-Hero/releases/download/candidate-0.1.3-clonehero/Backstage-0.1.3-portable-win-x64.zip>
 - Checksums: <https://github.com/jkillagen42-cell/Project-Backstage-an-all-in-one-companion-for-Clone-Hero/releases/download/candidate-0.1.3-clonehero/BACKSTAGE-0.1.3-SHA256SUMS.txt>
 
 Release page: <https://github.com/jkillagen42-cell/Project-Backstage-an-all-in-one-companion-for-Clone-Hero/releases/tag/candidate-0.1.3-clonehero>
 
-Local copies on this PC: `C:\workspace\Candidates\Backstage-0.1.3-cors-20261221\`. The workflow artifact
-`backstage-windows-candidate` is also attached to run `50890274945`. Keep `C:\workspace\Backstage-Working-Checkpoint-20261221-073730`,
-`C:\workspace\Candidates\Backstage-0.1.3` and `settings\Nektar-LX25-Final.json` untouched. Rollback is
-closing the candidate and starting the previous Backstage executable; `%LOCALAPPDATA%\Backstage` data is shared.
+Local copies on this PC: `C:\workspace\Candidates\Final-20261222\Backstage-0.1.3\Backstage.App.exe` and
+`C:\workspace\Candidates\Backstage-0.1.3-cors-20261221\`. Do not use the old desktop shortcut
+`C:\Users\ilike\Desktop\Backstage.lnk` — it still starts the installed build `0.1.0+b1852bb`, which
+predates the saved-path fix. Keep `C:\workspace\Backstage-Working-Checkpoint-20261221-073730`,
+`C:\workspace\Candidates\Backstage-0.1.3` and `settings\Nektar-LX25-Final.json` untouched.
 
-## Checksums (source package)
+Local verification on 2026-12-22: `dotnet test Backstage.sln -c Release` 221 Core + 22 Platform + 1 UI
+passed. Real one-click session: all steps passed, Ghost API validated on `127.0.0.1`, Pocket Remix
+launched from the final candidate and connected, Clone Hero v1.1 launched, second Start did not launch
+duplicates, Stop closed both apps gracefully and removed the token and session record. Full details in
+`PERFORMANCE_BRIDGE.md` §11 and `SESSION_STATE.md`.
 
-See [SHA256SUMS.txt](SHA256SUMS.txt) in this folder (same hashes as the release `SHA256SUMS.txt`).
+## Backup and remaining physical checks
 
-## Not yet verified (physical checks pending)
-
-Real Backstage session on the target PC with the real `responsive-source` build, real Clone Hero charts
-and `.sng` files, Clone Hero `currentsong.txt` export, real audio output and latency, Nektar LX25+
-hardware with all 35 learned mappings in `Nektar-LX25-Final.json`, and Clone Hero/Pocket Remix timing.
-The preserved `responsive-source` folder was not compared in this pass.
+- Pre-change backup: `C:\workspace\Backups\pre-final-20261221-235943\` (Backstage data, Pocket Remix
+  user data, Nektar export, `PocketRemixStudio-Responsive` app copy).
+- Still pending physical checks: the Clone Hero `PlayerData\Songs` folder currently holds 0 song files,
+  so real `.sng`/chart stem preparation, `currentsong.txt` export, audible playback/timing and Nektar
+  LX25+ hardware behavior were not tested here.

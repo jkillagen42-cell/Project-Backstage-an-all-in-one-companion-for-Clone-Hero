@@ -27,7 +27,8 @@ public static class Program
         using var singleInstance = SingleInstanceGuard.TryAcquire(@"Local\ProjectBackstage.App.SingleInstance");
         if (singleInstance is null)
         {
-            MessageBox.Show("Project Backstage is already running. Switch to the open window.", "Project Backstage", MessageBoxButton.OK, MessageBoxImage.Information);
+            // A second launch exits quietly: no duplicate window and no blocking dialog, so a
+            // one-click launcher can be pressed again while Backstage is already open.
             return;
         }
         try

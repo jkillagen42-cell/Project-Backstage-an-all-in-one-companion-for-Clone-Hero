@@ -271,7 +271,40 @@ pass on a local clone of `main` (`4493c0c`) and committed to branch `feature/per
   Clone Hero charts and `.sng` files, `currentsong.txt` export, real audio output/timing, and the
   Nektar LX25+ hardware with the 35 learned mappings in `Nektar-LX25-Final.json`. That checkpoint file
   and `responsive-source` were not modified or compared.
-- **Source package:** `candidates/pocket-remix-studio-2.8.0-clonehero-source.zip` (SHA-256
-  `b506b963f1235498498dadbef972b83478710abe84b01654d580b948e41b180d`) and
-  `candidates/pocket-remix-studio-2.8.0-clonehero.patch` (SHA-256
-  `2de7a0188ae31b61c82dcca1def49439cbdf8350b837f447d048d56ce0d33318`); see `candidates/README.md`.
+- **Source package:** `candidates/pocket-remix-studio-2.8.0-clonehero-source.zip` and
+  `candidates/pocket-remix-studio-2.8.0-clonehero.patch`; see `candidates/README.md` and
+  `candidates/SHA256SUMS.txt` for the current hashes (updated 2026-12-22).
+
+## 11. Live Windows qualification fixes (2026-12-22, target PC)
+
+- **Why the UI kept showing the old Pocket Remix path.** The desktop and Start Menu shortcuts run
+  `%LOCALAPPDATA%\ProjectBackstage\current\Backstage.App.exe` (build `0.1.0+b1852bb`, 2026-12-21).
+  That installed build predates `PocketRemixLocator` (0 hits in its DLL) and never wrote the candidate
+  path to `%LOCALAPPDATA%\Backstage\config.json` (file timestamp stayed at 2026-12-21 07:29). The
+  0.1.3 portable candidate was not the process started by those shortcuts. Fix: use the one-click
+  launcher in `C:\workspace\Candidates\Final-20261222\` (or the updated Backstage pre-release), and
+  the Browse dialog now accepts both `Pocket Remix Studio.exe` and `PocketRemixStudio.exe` and opens
+  in the saved executable's folder. The saved candidate path is shown as `(selected and saved)` and
+  survives restart; regression test `Saved_candidate_path_named_PocketRemixStudio_wins_over_the_responsive_fallback_after_reload`.
+- **Why Pocket Remix did not auto-connect at first.** Backstage wrote `ghost/session.json` with
+  PascalCase keys (`Protocol`, `BaseUrl`, `TokenFile`), while Pocket Remix 2.8.0's main process read
+  camelCase keys (`protocol`, `baseUrl`, `tokenFile`). The first real session start reported
+  `WARNING: No connection ... within 8 s`. Fix: Backstage writes camelCase (and still reads old
+  PascalCase records); Pocket Remix accepts both layouts through `desktop/ghost-session-record.cjs`
+  (packaged in the app). Real re-test: **Connected: 1 authenticated event-stream client(s) subscribed**.
+- **Single instance.** A second Backstage launch now exits quietly instead of leaving a blocking
+  message box open. The first window keeps the named mutex.
+- **Live results on this PC (2026-12-22):** local `dotnet test Backstage.sln -c Release`: Core 221,
+  Platform 22, UI 1 passed; Pocket Remix 2.8.0 (branch `feature/performance-bridge-2.8.0`, commit
+  `2baa444`): 53 Node tests, standalone Playwright E2E 7/7, Clone Hero E2E 9 sections, packaged
+  Electron smoke passed. Real one-click session: all steps passed, Ghost API validated on
+  `127.0.0.1`, Pocket Remix launched from the final candidate path and subscribed, Clone Hero v1.1
+  launched from `C:\Games\CloneHero-v1.1.0.6169`; a second Start reported *already running / did not
+  start a second instance* for both apps; Stop closed both apps gracefully and removed the token and
+  session record. No stale processes or records remained.
+- **Still pending physical checks:** the Clone Hero song folders on this PC currently hold 0 song
+  files (`C:\Games\CloneHero-v1.1.0.6169\PlayerData\Songs` is empty), so real `.sng`/chart stem
+  preparation, `currentsong.txt` export and audible stem playback were not tested. The Nektar LX25+
+  hardware was not re-tested here; its exported 34 learned overrides and zone 60–84 are locked by
+  `tests/node/nektar-dualbank.test.mjs` in Pocket Remix, and the Responsive dual-bank MIDI changes
+  are now part of 2.8.0.

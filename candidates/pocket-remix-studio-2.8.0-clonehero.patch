@@ -102,7 +102,7 @@ index 0000000..e07d4f1
 +          if-no-files-found: error
 +          retention-days: 30
 diff --git a/README.md b/README.md
-index f193615..9fc6210 100644
+index f193615..a1b30d9 100644
 --- a/README.md
 +++ b/README.md
 @@ -4,6 +4,17 @@ A touch-first stem remixing studio for iPhone 11, built as an installable Progre
@@ -116,17 +116,67 @@ index f193615..9fc6210 100644
 +- **Performance panel**: connection, Backstage status, current song, actual channel list, routing mode, latency compensation (`-5000..5000 ms`), **Sync start**, **Pause Pocket Remix** and ±10/±50 ms nudges.
 +- **Manual sync only**: no Clone Hero clock API exists, so synchronization is manual. The panel says so; drift is not measured.
 +- **Duplicate playback guard**: **Normal Clone Hero** (default) and **Monitoring** keep the Clone Hero track paused and muted inside Pocket Remix. Only **Live Remix Performance** lets Pocket Remix play; lower Clone Hero song/instrument music volumes in Clone Hero's own settings to avoid two audible copies.
-+- **MIDI**: the fifth built-in profile **LX25+ Clone Hero** maps knobs 1–8 to Lead guitar, Rhythm guitar, Bass, Drums, Vocals, Keys, Master mix and Other. Existing profiles and hardware mappings are unchanged.
++- **MIDI**: the fifth built-in profile **LX25+ Clone Hero** maps knobs 1–8 to Lead guitar, Rhythm guitar, Bass, Drums, Vocals, Keys, Master mix and Other. Existing profiles and hardware mappings are unchanged. The Responsive **dual-bank** layout is preserved: **Inst** knobs/fader control the mixer and **Mixer** knobs control the independent FX rack (`fxBankKnob1`–`8`, optional `fxBankFader`), with immediate first-CC response when soft takeover is off and a bank-switch pickup reset. The saved `Nektar-LX25-Final.json` (34 learned overrides plus keyboard zone 60–84) loads unchanged.
 +
 +See [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md) for the v2.8.0 change list and [docs/TESTING.md](docs/TESTING.md) for the test commands.
 +
  ## Install free on iPhone 11
  
  **Permanent HTTPS link (GitHub Pages):** <https://jkillagen42-cell.github.io/pocket-remix-studio-app/>
+diff --git a/desktop/ghost-session-record.cjs b/desktop/ghost-session-record.cjs
+new file mode 100644
+index 0000000..28af1ba
+--- /dev/null
++++ b/desktop/ghost-session-record.cjs
+@@ -0,0 +1,20 @@
++'use strict';
++
++/**
++ * Normalizes Backstage's published ghost/v1 session record.
++ * Backstage 0.1.3+ writes camelCase keys (protocol, baseUrl, tokenFile).
++ * Earlier Backstage builds wrote PascalCase keys (Protocol, BaseUrl, TokenFile).
++ * Both layouts are accepted here; the loopback check and token read stay in main.js.
++ */
++function normalizeGhostSessionRecord(record) {
++  if (!record || typeof record !== 'object') return null;
++  const protocol = record.protocol ?? record.Protocol ?? '';
++  const baseUrl = record.baseUrl ?? record.BaseUrl ?? '';
++  const tokenFile = record.tokenFile ?? record.TokenFile ?? '';
++  if (String(protocol) !== 'ghost/v1') return null;
++  if (typeof baseUrl !== 'string' || !baseUrl.trim()) return null;
++  if (typeof tokenFile !== 'string' || !tokenFile.trim()) return null;
++  return { protocol: 'ghost/v1', baseUrl: baseUrl.trim(), tokenFile: tokenFile.trim() };
++}
++
++module.exports = { normalizeGhostSessionRecord };
 diff --git a/desktop/main.js b/desktop/main.js
-index 6b88404..023b540 100644
+index 6b88404..d11548f 100644
 --- a/desktop/main.js
 +++ b/desktop/main.js
+@@ -13,6 +13,7 @@ const path = require('node:path');
+ const fs = require('node:fs');
+ const fsp = require('node:fs/promises');
+ const { spawn, spawnSync } = require('node:child_process');
++const { normalizeGhostSessionRecord } = require('./ghost-session-record.cjs');
+ 
+ const APP_SCHEME = 'prs';
+ const APP_HOST = 'app';
+@@ -460,11 +461,10 @@ function readGhostSession() {
+   try {
+     const recordPath = process.env.PRS_GHOST_SESSION_FILE || ghostSessionPath();
+     if (!fs.existsSync(recordPath)) return null;
+-    const record = JSON.parse(fs.readFileSync(recordPath, 'utf8'));
+-    if (!record || typeof record !== 'object') return null;
+-    if (String(record.protocol || '') !== 'ghost/v1' || !isLoopbackGhostUrl(record.baseUrl)) return null;
+-    const tokenFile = typeof record.tokenFile === 'string' && record.tokenFile ? record.tokenFile : '';
+-    if (!tokenFile || !fs.existsSync(tokenFile)) return null;
++    const record = normalizeGhostSessionRecord(JSON.parse(fs.readFileSync(recordPath, 'utf8')));
++    if (!record || !isLoopbackGhostUrl(record.baseUrl)) return null;
++    const tokenFile = record.tokenFile;
++    if (!fs.existsSync(tokenFile)) return null;
+     const token = fs.readFileSync(tokenFile, 'utf8').trim();
+     if (!token) return null;
+     return { baseUrl: String(record.baseUrl).replace(/\/$/, ''), token, tokenFile };
 @@ -576,11 +576,22 @@ async function runSmokeTest() {
            const sw = await fetch('prs://app/sw.js').then((r) => r.ok).catch(() => false);
            const css = await fetch('prs://app/css/app.css').then((r) => r.ok).catch(() => false);
@@ -165,10 +215,10 @@ index 3270ad4..a3dc3ee 100644
        electron: process.versions.electron,
        chrome: process.versions.chrome,
 diff --git a/docs/RELEASE_NOTES.md b/docs/RELEASE_NOTES.md
-index 8837c70..e3debc4 100644
+index 8837c70..b872b87 100644
 --- a/docs/RELEASE_NOTES.md
 +++ b/docs/RELEASE_NOTES.md
-@@ -1,3 +1,25 @@
+@@ -1,3 +1,27 @@
 +# Pocket Remix Studio v2.8.0 — Release Notes
 +
 +This candidate adds the **Clone Hero performance bridge** for Backstage. It loads the original audio files of the Clone Hero chart that Backstage prepares on its authenticated loopback `ghost/v1` API and shows only the channels that really exist in the chart.
@@ -181,13 +231,15 @@ index 8837c70..e3debc4 100644
 +- **Duplicate playback protection**: in **Normal Clone Hero** (default) and **Monitoring**, a loaded Clone Hero track stays paused and is muted at a dedicated track routing gain in Pocket Remix. The Play button, MIDI Play/Pause and Sync start refuse to start playback and show the routing note. Only **Live Remix Performance** lets Pocket Remix play; the note tells the user to set Clone Hero song and instrument music volumes to 0 in Clone Hero’s own settings. Pocket Remix never mutes Clone Hero.
 +- **Nektar LX25+ Clone Hero profile**: a fifth built-in profile `lx25-clonehero` is appended after the original four. Knobs 1–8 control Lead guitar, Rhythm guitar, Bass, Drums, Vocals, Keys, Master mix/Backing and Other. Pads, transport, keyboard zone, wheels, footswitch and master fader keep their existing mappings. New stem actions cover guitar, rhythm, keys, song, crowd, vocals 1/2 and drums 1–4. The original `lx25-studio`, `lx25-live`, `lx25-sampler` and `universal` profiles are unchanged. The Backstage-side `Nektar-LX25-Final.json` is not touched.
 +- **Offline**: the bridge is inactive without a Backstage session. The service worker app shell cache is `pocket-remix-v12` and includes the new module.
++- **Nektar LX25+ dual-bank support from the Responsive build is preserved**: the Responsive-source change in `PocketRemixStudio-Responsive-work` adds the separate **FX bank (Mixer button)** controls (`fxBankKnob1`–`fxBankKnob8` and an optional `fxBankFader`), additive bank learning that never steals an existing binding, and a pickup reset plus `lastKnobBank` report when the hardware bank (Inst ↔ Mixer) changes. With soft takeover off (as in the saved `lx25-studio` profile), knob and fader moves respond on the first CC after a bank switch. The saved 34 learned CC/note/bend overrides and the keyboard zone 60–84 from `Nektar-LX25-Final.json` load unchanged, and older saved profile lists get the new built-in `lx25-clonehero` profile appended. `tests/fixtures/Nektar-LX25-Final.json` and `tests/node/nektar-dualbank.test.mjs` lock this behavior.
++- **Session record compatibility fix (found on the target PC)**: Backstage 0.1.3 publishes the `ghost/session.json` record with camelCase keys (`protocol`, `baseUrl`, `tokenFile`), while this app's main process only accepted those exact names. The live session check showed Pocket Remix did not auto-connect because older Backstage builds wrote PascalCase keys. `desktop/ghost-session-record.cjs` now normalizes both layouts (and it is included in the packaged app); Backstage now writes camelCase and still reads PascalCase. Regression test: `tests/node/ghost-session-record.test.mjs`.
 +- **Ghost client fix**: `discoverGhostSession` now calls `bridge.getGhostSession()` correctly when given the desktop preload bridge. New client calls cover `/perform/song`, `/perform/candidates`, `/perform/select`, `/perform/audio/{songId}/{stemId}`, `/perform/routing-mode` and `/perform/transport`.
 +
 +## Verification in this candidate build
 +
-+- Node tests: 47 passed (includes 12 new bridge tests).
-+- Browser E2E (Playwright, local Chromium): standalone `tests/e2e/run-e2e.mjs` passed; new `tests/e2e/clone-hero-e2e.mjs` passed 9 sections against a mock `ghost/v1` server (auth, OPTIONS, SSE, 6 real stems, combined mix, routing guard, manual sync start, latency, mute/solo/FX, MIDI profile).
-+- Windows x64 build: local unsigned build and GitHub Actions candidate workflow. Physical checks on the target PC (real Backstage session, real `.sng` charts, Clone Hero `currentsong.txt`, Nektar LX25+ hardware, audible output and timing) are still pending.
++- Node tests: 53 passed (47 previous tests + 5 dual-bank/Nektar preservation tests + 1 session-record test; includes 12 bridge tests).
++- Browser E2E (Playwright, local Chromium): standalone `tests/e2e/run-e2e.mjs` passed 7/7 sections; `tests/e2e/clone-hero-e2e.mjs` passed 9 sections against a mock `ghost/v1` server (auth, OPTIONS, SSE, 6 real stems, combined mix, routing guard, manual sync start, latency, mute/solo/FX, MIDI profile). The MIDI DOM check now expects 38 mapping rows including the 9 FX-bank controls.
++- Windows x64 build: local unsigned build and unpacked Electron smoke test on the target PC (app 2.8.0, `ghostPanel`, 3 routing options, manual-sync note, 4 default strips, 5 MIDI profiles). Physical checks on the target PC (real Backstage session, real `.sng` charts, Clone Hero `currentsong.txt`, Nektar LX25+ hardware, audible output and timing) are still pending.
 +
 +---
 +
@@ -258,7 +310,7 @@ index f9e908a..d4ce360 100644
            <section class="panel record-bar">
              <button id="btnRecord" class="record-btn" type="button"><span class="rec-dot"></span><span id="recordLabel">Record live remix</span></button>
 diff --git a/js/app.js b/js/app.js
-index 88f8861..f945f13 100644
+index 88f8861..b2d4cbd 100644
 --- a/js/app.js
 +++ b/js/app.js
 @@ -40,6 +40,7 @@ import {
@@ -604,7 +656,28 @@ index 88f8861..f945f13 100644
    state.cues = Array(8).fill(null).map((_, i) => {
      const v = project.cues?.[i];
      return Number.isFinite(v) && v >= 0 && v <= engine.duration ? v : null;
-@@ -5315,7 +5366,7 @@ async function dispatchMidiAction(action, value, payload) {
+@@ -4925,7 +4976,7 @@ function renderMidiProfiles(snapshot) {
+       ? (snapshot.detectedPreset ? `auto → Preset ${snapshot.detectedPreset}` : 'auto-detect waiting for a knob or fader CC')
+       : `Preset ${profile.controllerPreset}`;
+     const zone = normalizeKeyboardZone(profile.keyboardZone);
+-    dom.midiProfileDetail.textContent = `Profile “${profile.name}” · ${profile.kind === 'lx25' ? 'LX25+ mode' : 'Universal MIDI'} · ${presetText} · knobs ${encoderModeLabel(profile.encoderMode || 'absolute')} · soft takeover ${profile.softTakeover ? 'on' : 'off'} · keyboard zone notes ${zone.low}–${zone.high} · Program Change switching ${profile.programChangeSwitch ? 'on' : 'off'}.`;
++    dom.midiProfileDetail.textContent = `Profile “${profile.name}” · ${profile.kind === 'lx25' ? 'LX25+ mode' : 'Universal MIDI'} · ${presetText} · knobs ${encoderModeLabel(profile.encoderMode || 'absolute')} · soft takeover ${profile.softTakeover ? 'on' : 'off'} · keyboard zone notes ${zone.low}–${zone.high} · Program Change switching ${profile.programChangeSwitch ? 'on' : 'off'}. Last physical knob bank: ${snapshot.lastKnobBank || 'not observed yet'}.`;
+   }
+   if (dom.midiLearnBanner) {
+     const learn = snapshot.learn;
+@@ -4960,6 +5011,11 @@ function renderMidiMappings(snapshot) {
+       title.className = 'midi-map-group-title';
+       title.textContent = group;
+       section.appendChild(title);
++      if (group === 'FX bank (Mixer button)') {
++        const instructions = document.createElement('p');
++        instructions.textContent = 'Press hardware Mixer, then Learn each FX knob. These separate CC bindings preserve your original Inst bank. The extra fader row is only needed if Mixer sends a different fader CC. Soft takeover is optional: uncheck it in Profiles & preset for immediate response, or check it to prevent parameter jumps.';
++        section.appendChild(instructions);
++      }
+       for (const c of controls) {
+         const learned = Boolean(profile.overrides?.[c.id]);
+         const listening = snapshot.learn?.logical === c.id;
+@@ -5315,7 +5371,7 @@ async function dispatchMidiAction(action, value, payload) {
  
    if (action.startsWith('stem.toggleMute:')) {
      const key = action.split(':')[1];
@@ -613,7 +686,7 @@ index 88f8861..f945f13 100644
      if (!loaded) { toast('Load a track first.', '', 1800); return; }
      pushHistory();
      state.stems[key].muted = !state.stems[key].muted;
-@@ -5323,12 +5374,12 @@ async function dispatchMidiAction(action, value, payload) {
+@@ -5323,12 +5379,12 @@ async function dispatchMidiAction(action, value, payload) {
      state.isoSnapshot = null;
      applyAllStemState();
      refreshPadStates();
@@ -628,7 +701,7 @@ index 88f8861..f945f13 100644
      pushHistoryGesture(`midi:${action}`);
      state.stems[key].fader = v;
      applyStemState(key);
-@@ -5489,6 +5540,7 @@ async function dispatchMidiAction(action, value, payload) {
+@@ -5489,6 +5545,7 @@ async function dispatchMidiAction(action, value, payload) {
        try { await engine.init(); await engine.ensureRunning(); } catch (err) { toast(err.message || 'Audio could not start.', 'error', 4200); return; }
      }
      if (!engine.loaded) { toast('Load a track first.', '', 1800); return; }
@@ -636,7 +709,7 @@ index 88f8861..f945f13 100644
      if (engine.playing) engine.pause(); else await engine.play();
      refreshTransportUI();
      return;
-@@ -6064,6 +6116,7 @@ async function handleIosRemoteCommand(command, value = 0) {
+@@ -6064,6 +6121,7 @@ async function handleIosRemoteCommand(command, value = 0) {
        try { await engine.init(); } catch (_) { return false; }
      }
      if (!engine.loaded) return false;
@@ -644,7 +717,7 @@ index 88f8861..f945f13 100644
      try { await engine.ensureRunning(); } catch (_) { /* engine.play reports below */ }
      if (!engine.playing) await engine.play();
      refreshTransportUI();
-@@ -6115,15 +6168,206 @@ function setupIosBridge() {
+@@ -6115,15 +6173,206 @@ function setupIosBridge() {
    syncIosNowPlaying(true);
  }
  
@@ -855,7 +928,7 @@ index 88f8861..f945f13 100644
      return null;
    }
  }
-@@ -6294,6 +6538,7 @@ function bindEvents() {
+@@ -6294,6 +6543,7 @@ function bindEvents() {
      try {
        if (!engine.initialized) await engine.init();
        if (!engine.loaded) { toast('Load a track first.', 'error'); return; }
@@ -863,7 +936,7 @@ index 88f8861..f945f13 100644
        if (engine.playing) engine.pause(); else await engine.play();
        refreshTransportUI();
        if (engine.playing) {
-@@ -6328,7 +6573,7 @@ function bindEvents() {
+@@ -6328,7 +6578,7 @@ function bindEvents() {
      const btn = e.target.closest('.stem-btn');
      if (!btn) return;
      const key = btn.dataset.stem;
@@ -872,7 +945,7 @@ index 88f8861..f945f13 100644
      if (btn.dataset.action === 'mute') toggleStemFlag(key, 'muted');
      else if (btn.dataset.action === 'solo') toggleStemFlag(key, 'solo');
    });
-@@ -6437,7 +6682,7 @@ function bindEvents() {
+@@ -6437,7 +6687,7 @@ function bindEvents() {
    // FX
    dom.fxTargets.addEventListener('click', (e) => {
      const btn = e.target.closest('.fx-target-btn');
@@ -881,7 +954,7 @@ index 88f8861..f945f13 100644
      state.activeTarget = btn.dataset.target;
      if (midi) midi.resetContinuous();
      renderFxGrid();
-@@ -6727,7 +6972,7 @@ function bindEvents() {
+@@ -6727,7 +6977,7 @@ function bindEvents() {
    // Resize + visibility
    const relayout = () => {
      resizeWaveform();
@@ -890,7 +963,7 @@ index 88f8861..f945f13 100644
      masterFaderControl?.sync();
      if (engine.loaded) state.waveDirty = true;
    };
-@@ -6793,7 +7038,7 @@ async function launchStudio() {
+@@ -6793,7 +7043,7 @@ async function launchStudio() {
      refreshBpmUI();
      refreshTransportUI();
      updateSettingsDiagnosticsSoon();
@@ -899,7 +972,7 @@ index 88f8861..f945f13 100644
        try { await loadDemoTrack(); }
        catch (err) { hideProcessing(); toast(err.message || 'Demo could not load. Import a song from Music.', 'error', 5200); }
      }
-@@ -6892,6 +7137,7 @@ async function boot() {
+@@ -6892,6 +7142,7 @@ async function boot() {
    resizeWaveform();
    registerServiceWorker();
    setupDesktopBridge().catch((err) => console.warn('Desktop bridge setup', err));
@@ -907,7 +980,7 @@ index 88f8861..f945f13 100644
    connectBackstageGhost().catch(() => {});
    if (isDesktop() || isIosNative()) midi.init().catch(() => {});
  
-@@ -6937,6 +7183,7 @@ if (typeof window !== 'undefined') {
+@@ -6937,6 +7188,7 @@ if (typeof window !== 'undefined') {
        connectGhostClient,
        discoverGhostSession,
        get ghostClient() { return ghostClient; },
@@ -1819,10 +1892,27 @@ index bc2b75d..e63f702 100644
 +  };
  }
 diff --git a/js/midi-engine.js b/js/midi-engine.js
-index 72a3443..166676a 100644
+index 72a3443..ea16485 100644
 --- a/js/midi-engine.js
 +++ b/js/midi-engine.js
-@@ -90,7 +90,15 @@ export class MidiController {
+@@ -9,7 +9,7 @@
+ import {
+   defaultMidiProfiles, normalizeProfiles, defaultMidiSettings, normalizeMidiSettings,
+   activeProfile, MIDI_PROFILE_FORMAT, LOGICAL_BY_ID, MIDI_ACTIONS, HARDWARE_PRESETS,
+-  messageToSource, resolveMessage, detectControllerPreset, learnAssignment,
++  messageToSource, resolveMessage, detectControllerPreset, learnAssignment, isFxBankControl,
+   clearAssignment, displaySourceForLogical, sourceForLogical, sourceForVirtualControl,
+   formatSourceKey, parseSourceKey, StuckNoteGuard, ContinuousCcProcessor, ENCODER_MODE_IDS,
+   LX25_KNOB_CCS, LED_PAD_NOTES, FEEDBACK_TRANSPORT_CC, MIDI_CLOCK_PPQN, MIDI_REALTIME,
+@@ -54,6 +54,7 @@ export class MidiController {
+     this._selectedInput = null;
+     this._attached = null;
+     this.detectedPreset = null;
++    this.lastKnobBank = null;
+     this.monitor = [];
+     this.messageCount = 0;
+     this.lastMessageAt = 0;
+@@ -90,7 +91,15 @@ export class MidiController {
    _loadProfiles() {
      try {
        const raw = this._storage()?.getItem(PROFILE_KEY);
@@ -1839,8 +1929,53 @@ index 72a3443..166676a 100644
      } catch (_) { /* fall through to defaults */ }
      // Normalize into fresh mutable copies (built-in defaults are frozen).
      return normalizeProfiles(defaultMidiProfiles());
+@@ -151,6 +160,7 @@ export class MidiController {
+       activeProfileId: this.activeProfileId(),
+       activeProfileName: profile?.name || '',
+       detectedPreset: this.detectedPreset,
++      lastKnobBank: this.lastKnobBank,
+       settings: { ...this.settings },
+       learn: this.learnArmed ? {
+         logical: this.learnArmed.logical,
+@@ -883,6 +893,7 @@ export class MidiController {
+     if (result?.ok) {
+       const i = this.profiles.findIndex((p) => p.id === this.activeProfileId());
+       if (i >= 0) this.profiles[i] = result.profile;
++      this.continuous.clearAll();
+       this.saveProfiles();
+       this.onLearn({ ok: true, logical, message: result.message, source: result.source });
+     } else {
+@@ -1071,7 +1082,7 @@ export class MidiController {
+     }
+ 
+     // LX25+ controller preset auto-detection from CCs.
+-    if (profile.kind === 'lx25' && profile.controllerPreset === 'auto' && message.type === 'cc') {
++    if (profile.kind === 'lx25' && profile.controllerPreset === 'auto' && message.type === 'cc' && !isFxBankControl(resolveMessage(profile, message, this.detectedPreset)?.logical)) {
+       const detected = detectControllerPreset(profile, message, this.detectedPreset);
+       if (detected && detected !== this.detectedPreset) {
+         this.detectedPreset = detected;
+@@ -1143,9 +1154,17 @@ export class MidiController {
+       const raw = message.value ?? 0;
+       let processed = null;
+       if (message.type === 'cc' && !simulated && actionMeta?.continuous) {
+-        const isKnob = /^knob[1-8]$/.test(resolved.logical || '');
+-        const isFader = resolved.logical === 'fader1';
++        const isPrimaryKnob = /^knob[1-8]$/.test(resolved.logical || '');
++        const isAlternateKnob = /^fxBankKnob[1-8]$/.test(resolved.logical || '');
++        const isKnob = isPrimaryKnob || isAlternateKnob;
++        const isFader = resolved.logical === 'fader1' || resolved.logical === 'fxBankFader';
+         if (isKnob || isFader) {
++
++          if (isKnob) {
++            const bank = isAlternateKnob ? 'Mixer / FX' : 'Inst / original';
++            if (this.lastKnobBank !== bank) this.continuous.clearAll();
++            this.lastKnobBank = bank;
++          }
+           const relative = isKnob && profile.encoderMode && profile.encoderMode !== 'absolute';
+           const softTakeover = !relative && Boolean(profile.softTakeover);
+           if (relative || softTakeover) {
 diff --git a/js/midi-profiles.js b/js/midi-profiles.js
-index 91ec50d..2d5a12c 100644
+index 91ec50d..c7d6ac1 100644
 --- a/js/midi-profiles.js
 +++ b/js/midi-profiles.js
 @@ -261,6 +261,28 @@ export const MIDI_ACTIONS = Object.freeze({
@@ -1872,7 +2007,34 @@ index 91ec50d..2d5a12c 100644
    'vocal.iso': A('vocal.iso', 'Vocal Isolate toggle', 'Stems'),
    'instrumental': A('instrumental', 'Instrumental toggle', 'Stems'),
    'reverse.toggle': A('reverse.toggle', 'Reverse playback toggle', 'Stems'),
-@@ -473,6 +495,13 @@ function liveActions() {
+@@ -381,6 +403,15 @@ export const LOGICAL_CONTROLS = Object.freeze([
+   { id: 'knob6', label: 'Knob 6', group: 'Knobs', defaultAction: 'fx.highpass', continuous: true },
+   { id: 'knob7', label: 'Knob 7', group: 'Knobs', defaultAction: 'fx.intensity', continuous: true },
+   { id: 'knob8', label: 'Knob 8', group: 'Knobs', defaultAction: 'loop.length', continuous: true },
++  { id: 'fxBankKnob1', label: 'FX bank knob 1', group: 'FX bank (Mixer button)', defaultAction: 'fx.reverb', continuous: true },
++  { id: 'fxBankKnob2', label: 'FX bank knob 2', group: 'FX bank (Mixer button)', defaultAction: 'fx.echo', continuous: true },
++  { id: 'fxBankKnob3', label: 'FX bank knob 3', group: 'FX bank (Mixer button)', defaultAction: 'fx.delay', continuous: true },
++  { id: 'fxBankKnob4', label: 'FX bank knob 4', group: 'FX bank (Mixer button)', defaultAction: 'fx.distortion', continuous: true },
++  { id: 'fxBankKnob5', label: 'FX bank knob 5', group: 'FX bank (Mixer button)', defaultAction: 'fx.bassboost', continuous: true },
++  { id: 'fxBankKnob6', label: 'FX bank knob 6', group: 'FX bank (Mixer button)', defaultAction: 'fx.flanger', continuous: true },
++  { id: 'fxBankKnob7', label: 'FX bank knob 7', group: 'FX bank (Mixer button)', defaultAction: 'fx.bitcrusher', continuous: true },
++  { id: 'fxBankKnob8', label: 'FX bank knob 8', group: 'FX bank (Mixer button)', defaultAction: 'fx.vinyl', continuous: true },
++  { id: 'fxBankFader', label: 'FX bank fader (if different)', group: 'FX bank (Mixer button)', defaultAction: 'master.volume', continuous: true },
+   { id: 'fader1', label: 'Fader', group: 'Fader', defaultAction: 'master.volume', continuous: true },
+   // Transport
+   { id: 'transportLoop', label: 'Transport · Loop', group: 'Transport', defaultAction: 'transport.toggleLoop' },
+@@ -401,7 +432,9 @@ export const LOGICAL_CONTROLS = Object.freeze([
+ ]);
+ 
+ export const LOGICAL_BY_ID = Object.freeze(Object.fromEntries(LOGICAL_CONTROLS.map((c) => [c.id, c])));
+-export const CONTROL_GROUPS = Object.freeze(['Pads', 'Knobs', 'Fader', 'Transport', 'Wheels', 'Footswitch', 'Keyboard', 'Profile']);
++export const CONTROL_GROUPS = Object.freeze(['Pads', 'Knobs', 'FX bank (Mixer button)', 'Fader', 'Transport', 'Wheels', 'Footswitch', 'Keyboard', 'Profile']);
++
++export const isFxBankControl = (id) => /^fxBank(?:Knob[1-8]|Fader)$/.test(id || '');
+ 
+ export function defaultLogicalActions() {
+   const actions = {};
+@@ -473,6 +506,13 @@ function liveActions() {
      footswitch: 'reverse.toggle'
    };
  }
@@ -1886,7 +2048,7 @@ index 91ec50d..2d5a12c 100644
  function samplerActions() {
    return {
      ...defaultLogicalActions(),
-@@ -505,6 +534,12 @@ export function defaultMidiProfiles() {
+@@ -505,6 +545,12 @@ export function defaultMidiProfiles() {
        keyboardZone: { ...DEFAULT_KEYBOARD_ZONE }, programChangeSwitch: true, softTakeover: false,
        encoderMode: 'absolute', enabled: true
      }),
@@ -1899,8 +2061,39 @@ index 91ec50d..2d5a12c 100644
      profile({
        id: 'universal', name: 'Universal MIDI', kind: 'universal', builtin: true,
        controllerPreset: '1', logicalActions: defaultLogicalActions(), overrides: {},
+@@ -756,6 +802,7 @@ export function displaySourceForLogical(profile, logical, detectedPreset = null)
+   if (!profile) return 'Not mapped';
+   const override = profile.overrides?.[logical];
+   if (override) return formatSourceKey(override);
++  if (isFxBankControl(logical)) return 'Not mapped — switch hardware to Mixer and Learn';
+   if (logical === 'keyboard') {
+     const z = normalizeKeyboardZone(profile.keyboardZone);
+     return `Notes ${z.low}–${z.high}`;
+@@ -824,6 +871,22 @@ export function learnAssignment(profile, logical, message) {
+     next.keyboardZone = { low: src.note, high: Math.min(127, src.note + 24) };
+     return { profile: next, ok: true, message: `Keyboard zone set to notes ${next.keyboardZone.low}–${next.keyboardZone.high}.`, source: displaySourceForLogical(next, logical) };
+   }
++  // Second-bank learning is additive. Never steal a learned control, including wildcard bindings.
++  const fxBank = isFxBankControl(logical);
++  if (fxBank) {
++    if (src.type !== 'cc') return { profile, ok: false, error: 'FX bank requires a rotary/fader CC. Press Mixer, then move the intended control.' };
++    if ([0, 1, 32, 64].includes(src.cc) || src.cc >= 120 || Object.values(TRANSPORT_CC).includes(src.cc)) {
++      return { profile, ok: false, error: 'This MIDI CC is reserved for an existing/global control.' };
++    }
++    if (![...Array.from({length: 8}, (_, i) => `knob${i + 1}`), 'fader1'].every(id => profile.overrides?.[id])) {
++      return { profile, ok: false, error: 'Learn all eight original knobs and original fader before adding a separate FX bank.' };
++    }
++  }
++  for (const [other, source] of Object.entries(next.overrides)) {
++    if (other !== logical && (fxBank || isFxBankControl(other)) && sourceMatches(source, message)) {
++      return { profile, ok: false, error: `Already mapped to ${LOGICAL_BY_ID[other]?.label || other}; existing mapping kept. ${fxBank ? 'Press Mixer and try a different control. If the fader uses the same signal in both modes, leave its extra row unmapped.' : 'Clear the additional bank mapping first if you intend to replace it.'}` };
++    }
++  }
+   // Remove a conflicting override on another logical control.
+   for (const [other, source] of Object.entries(next.overrides)) {
+     if (other === logical) continue;
 diff --git a/package.json b/package.json
-index 2991f1c..f7e77cc 100644
+index 2991f1c..19bcc7b 100644
 --- a/package.json
 +++ b/package.json
 @@ -1,6 +1,6 @@
@@ -1922,6 +2115,14 @@ index 2991f1c..f7e77cc 100644
      "make:ico": "node desktop/make-ico.mjs",
      "dist:win": "node desktop/make-ico.mjs && electron-builder --win nsis portable --x64 --publish never",
      "dist:linux": "node desktop/make-ico.mjs && electron-builder --linux AppImage deb --x64 --publish never"
+@@ -40,6 +40,7 @@
+       "icons/**/*",
+       "desktop/main.js",
+       "desktop/preload.js",
++      "desktop/ghost-session-record.cjs",
+       "package.json",
+       "!desktop/build/**/*",
+       "!desktop/make-ico.mjs"
 diff --git a/sw.js b/sw.js
 index 522d30a..6e4cc50 100644
 --- a/sw.js
@@ -2459,7 +2660,7 @@ index 0000000..4934afb
 +  staticSrv.server.close();
 +}
 diff --git a/tests/e2e/run-e2e.mjs b/tests/e2e/run-e2e.mjs
-index ba19613..3b21dc4 100644
+index ba19613..008f934 100644
 --- a/tests/e2e/run-e2e.mjs
 +++ b/tests/e2e/run-e2e.mjs
 @@ -73,6 +73,7 @@ function check(condition, message) {
@@ -2470,15 +2671,314 @@ index ba19613..3b21dc4 100644
    args: ['--autoplay-policy=no-user-gesture-required', '--no-sandbox', '--disable-dev-shm-usage']
  });
  
-@@ -219,7 +220,7 @@ try {
+@@ -211,15 +212,18 @@ try {
+     outputChannelOptions: document.querySelectorAll('#midiOutputChannel option').length,
+     ledFeedbackControl: Boolean(document.getElementById('midiLedFeedback')),
+     clockOutControl: Boolean(document.getElementById('midiClockOut')),
+-    outputLog: Boolean(document.getElementById('midiOutputList'))
++    outputLog: Boolean(document.getElementById('midiOutputList')),
++    fxBankGroup: Array.from(document.querySelectorAll('#midiMappings .midi-map-group-title')).some((el) => el.textContent === 'FX bank (Mixer button)')
+   }));
+   check(midiDom.pads === 8, `Expected 8 virtual pads, got ${midiDom.pads}`);
+   check(midiDom.keys === 25, `Expected 25 virtual keys, got ${midiDom.keys}`);
+   check(midiDom.knobs === 8, `Expected 8 virtual knobs, got ${midiDom.knobs}`);
    check(midiDom.transport === 6, `Expected 6 transport buttons, got ${midiDom.transport}`);
-   check(midiDom.mappings === 29, `Expected 29 mapping rows, got ${midiDom.mappings}`);
-   check(midiDom.learnButtons === 29, `Expected 29 Learn buttons, got ${midiDom.learnButtons}`);
+-  check(midiDom.mappings === 29, `Expected 29 mapping rows, got ${midiDom.mappings}`);
+-  check(midiDom.learnButtons === 29, `Expected 29 Learn buttons, got ${midiDom.learnButtons}`);
 -  check(midiDom.profileOptions === 4, `Expected 4 built-in profiles, got ${midiDom.profileOptions}`);
++  // 29 original controls + 8 FX-bank knobs + 1 FX-bank fader from the Responsive dual-bank MIDI change.
++  check(midiDom.mappings === 38, `Expected 38 mapping rows, got ${midiDom.mappings}`);
++  check(midiDom.learnButtons === 38, `Expected 38 Learn buttons, got ${midiDom.learnButtons}`);
++  check(midiDom.fxBankGroup, 'FX bank (Mixer button) mapping group is missing');
 +  check(midiDom.profileOptions === 5, `Expected 5 built-in profiles, got ${midiDom.profileOptions}`);
    check(midiDom.encoderModeOptions === 4, `Expected 4 knob encoder modes, got ${midiDom.encoderModeOptions}`);
    check(midiDom.softTakeoverControl, 'Soft takeover checkbox is missing');
    check(midiDom.outputSelect, 'MIDI output selector is missing');
+diff --git a/tests/fixtures/Nektar-LX25-Final.json b/tests/fixtures/Nektar-LX25-Final.json
+new file mode 100644
+index 0000000..fd87de1
+--- /dev/null
++++ b/tests/fixtures/Nektar-LX25-Final.json
+@@ -0,0 +1,278 @@
++{
++  "version": 2,
++  "activeProfileId": "lx25-studio",
++  "profiles": [
++    {
++      "id": "lx25-studio",
++      "name": "LX25+ Studio",
++      "kind": "lx25",
++      "builtin": true,
++      "controllerPreset": "auto",
++      "logicalActions": {
++        "pad1": "stem.toggleMute:vocals",
++        "pad2": "stem.toggleMute:drums",
++        "pad3": "stem.toggleMute:bass",
++        "pad4": "stem.toggleMute:other",
++        "pad5": "sample.trigger:0",
++        "pad6": "sample.trigger:1",
++        "pad7": "loop.toggle:4",
++        "pad8": "loop.toggle:8",
++        "knob1": "stem.volume:vocals",
++        "knob2": "stem.volume:drums",
++        "knob3": "stem.volume:bass",
++        "knob4": "stem.volume:other",
++        "knob5": "fx.lowpass",
++        "knob6": "fx.highpass",
++        "knob7": "fx.intensity",
++        "knob8": "loop.length",
++        "fxBankKnob1": "fx.reverb",
++        "fxBankKnob2": "fx.echo",
++        "fxBankKnob3": "fx.delay",
++        "fxBankKnob4": "fx.distortion",
++        "fxBankKnob5": "fx.bassboost",
++        "fxBankKnob6": "fx.flanger",
++        "fxBankKnob7": "fx.bitcrusher",
++        "fxBankKnob8": "fx.vinyl",
++        "fxBankFader": "master.volume",
++        "fader1": "master.volume",
++        "transportLoop": "transport.toggleLoop",
++        "transportRewind": "transport.seekBack",
++        "transportForward": "transport.seekForward",
++        "transportStop": "transport.stop",
++        "transportPlay": "transport.togglePlay",
++        "transportRecord": "transport.toggleRecord",
++        "pitchBend": "pitch.bend",
++        "modWheel": "fx.modulation",
++        "footswitch": "transport.togglePlay",
++        "keyboard": "synth.play",
++        "profilePrev": "profile.prev",
++        "profileNext": "profile.next"
++      },
++      "overrides": {
++        "pad1": "note:52@1",
++        "pad2": "note:36@1",
++        "pad3": "note:41@1",
++        "pad4": "note:37@1",
++        "pad5": "note:53@1",
++        "pad6": "note:38@1",
++        "pad7": "note:43@1",
++        "pad8": "note:39@1",
++        "knob1": "cc:56@16",
++        "knob2": "cc:60@16",
++        "knob3": "cc:57@16",
++        "knob4": "cc:61@16",
++        "knob5": "cc:58@16",
++        "knob6": "cc:62@16",
++        "knob7": "cc:59@16",
++        "knob8": "cc:63@16",
++        "fxBankKnob1": "cc:12@16",
++        "fxBankKnob2": "cc:16@16",
++        "fxBankKnob3": "cc:13@16",
++        "fxBankKnob4": "cc:17@16",
++        "fxBankKnob5": "cc:14@16",
++        "fxBankKnob6": "cc:18@16",
++        "fxBankKnob7": "cc:15@16",
++        "fxBankKnob8": "cc:19@16",
++        "fxBankFader": "cc:20@16",
++        "fader1": "cc:46@16",
++        "transportLoop": "cc:102@16",
++        "transportRewind": "cc:103@16",
++        "transportForward": "cc:104@16",
++        "transportStop": "cc:105@16",
++        "transportPlay": "cc:106@16",
++        "transportRecord": "cc:107@16",
++        "pitchBend": "bend@1",
++        "modWheel": "cc:1@1"
++      },
++      "keyboardZone": {
++        "low": 60,
++        "high": 84
++      },
++      "programChangeSwitch": true,
++      "softTakeover": false,
++      "encoderMode": "absolute",
++      "enabled": true
++    },
++    {
++      "id": "lx25-live",
++      "name": "LX25+ Live Remix",
++      "kind": "lx25",
++      "builtin": true,
++      "controllerPreset": "auto",
++      "logicalActions": {
++        "pad1": "loop.toggle:0.25",
++        "pad2": "loop.toggle:0.5",
++        "pad3": "loop.toggle:1",
++        "pad4": "loop.toggle:2",
++        "pad5": "stem.toggleMute:vocals",
++        "pad6": "stem.toggleMute:drums",
++        "pad7": "stem.toggleMute:bass",
++        "pad8": "stem.toggleMute:other",
++        "knob1": "fx.reverb",
++        "knob2": "fx.echo",
++        "knob3": "fx.delay",
++        "knob4": "fx.intensity",
++        "knob5": "fx.lowpass",
++        "knob6": "fx.highpass",
++        "knob7": "fx.intensity",
++        "knob8": "loop.length",
++        "fxBankKnob1": "fx.reverb",
++        "fxBankKnob2": "fx.echo",
++        "fxBankKnob3": "fx.delay",
++        "fxBankKnob4": "fx.distortion",
++        "fxBankKnob5": "fx.bassboost",
++        "fxBankKnob6": "fx.flanger",
++        "fxBankKnob7": "fx.bitcrusher",
++        "fxBankKnob8": "fx.vinyl",
++        "fxBankFader": "master.volume",
++        "fader1": "master.volume",
++        "transportLoop": "transport.toggleLoop",
++        "transportRewind": "transport.seekBack",
++        "transportForward": "transport.seekForward",
++        "transportStop": "transport.stop",
++        "transportPlay": "transport.togglePlay",
++        "transportRecord": "transport.toggleRecord",
++        "pitchBend": "pitch.bend",
++        "modWheel": "fx.modulation",
++        "footswitch": "reverse.toggle",
++        "keyboard": "synth.play",
++        "profilePrev": "profile.prev",
++        "profileNext": "profile.next"
++      },
++      "overrides": {},
++      "keyboardZone": {
++        "low": 48,
++        "high": 72
++      },
++      "programChangeSwitch": true,
++      "softTakeover": false,
++      "encoderMode": "absolute",
++      "enabled": true
++    },
++    {
++      "id": "lx25-sampler",
++      "name": "LX25+ Sampler",
++      "kind": "lx25",
++      "builtin": true,
++      "controllerPreset": "auto",
++      "logicalActions": {
++        "pad1": "sample.trigger:0",
++        "pad2": "sample.trigger:1",
++        "pad3": "sample.trigger:2",
++        "pad4": "sample.trigger:3",
++        "pad5": "sample.trigger:4",
++        "pad6": "sample.trigger:5",
++        "pad7": "sample.trigger:6",
++        "pad8": "sample.trigger:7",
++        "knob1": "fx.lowpass",
++        "knob2": "fx.highpass",
++        "knob3": "fx.reverb",
++        "knob4": "fx.echo",
++        "knob5": "fx.delay",
++        "knob6": "fx.distortion",
++        "knob7": "fx.flanger",
++        "knob8": "fx.vinyl",
++        "fxBankKnob1": "fx.reverb",
++        "fxBankKnob2": "fx.echo",
++        "fxBankKnob3": "fx.delay",
++        "fxBankKnob4": "fx.distortion",
++        "fxBankKnob5": "fx.bassboost",
++        "fxBankKnob6": "fx.flanger",
++        "fxBankKnob7": "fx.bitcrusher",
++        "fxBankKnob8": "fx.vinyl",
++        "fxBankFader": "master.volume",
++        "fader1": "master.volume",
++        "transportLoop": "transport.toggleLoop",
++        "transportRewind": "transport.seekBack",
++        "transportForward": "transport.seekForward",
++        "transportStop": "transport.stop",
++        "transportPlay": "transport.togglePlay",
++        "transportRecord": "transport.toggleRecord",
++        "pitchBend": "pitch.bend",
++        "modWheel": "fx.modulation",
++        "footswitch": "sample.capture",
++        "keyboard": "synth.play",
++        "profilePrev": "profile.prev",
++        "profileNext": "profile.next"
++      },
++      "overrides": {},
++      "keyboardZone": {
++        "low": 48,
++        "high": 72
++      },
++      "programChangeSwitch": true,
++      "softTakeover": false,
++      "encoderMode": "absolute",
++      "enabled": true
++    },
++    {
++      "id": "universal",
++      "name": "Universal MIDI",
++      "kind": "universal",
++      "builtin": true,
++      "controllerPreset": "1",
++      "logicalActions": {
++        "pad1": "stem.toggleMute:vocals",
++        "pad2": "stem.toggleMute:drums",
++        "pad3": "stem.toggleMute:bass",
++        "pad4": "stem.toggleMute:other",
++        "pad5": "sample.trigger:0",
++        "pad6": "sample.trigger:1",
++        "pad7": "loop.toggle:4",
++        "pad8": "loop.toggle:8",
++        "knob1": "stem.volume:vocals",
++        "knob2": "stem.volume:drums",
++        "knob3": "stem.volume:bass",
++        "knob4": "stem.volume:other",
++        "knob5": "fx.lowpass",
++        "knob6": "fx.highpass",
++        "knob7": "fx.intensity",
++        "knob8": "loop.length",
++        "fxBankKnob1": "fx.reverb",
++        "fxBankKnob2": "fx.echo",
++        "fxBankKnob3": "fx.delay",
++        "fxBankKnob4": "fx.distortion",
++        "fxBankKnob5": "fx.bassboost",
++        "fxBankKnob6": "fx.flanger",
++        "fxBankKnob7": "fx.bitcrusher",
++        "fxBankKnob8": "fx.vinyl",
++        "fxBankFader": "master.volume",
++        "fader1": "master.volume",
++        "transportLoop": "transport.toggleLoop",
++        "transportRewind": "transport.seekBack",
++        "transportForward": "transport.seekForward",
++        "transportStop": "transport.stop",
++        "transportPlay": "transport.togglePlay",
++        "transportRecord": "transport.toggleRecord",
++        "pitchBend": "pitch.bend",
++        "modWheel": "fx.modulation",
++        "footswitch": "transport.togglePlay",
++        "keyboard": "synth.play",
++        "profilePrev": "profile.prev",
++        "profileNext": "profile.next"
++      },
++      "overrides": {},
++      "keyboardZone": {
++        "low": 48,
++        "high": 72
++      },
++      "programChangeSwitch": true,
++      "softTakeover": false,
++      "encoderMode": "absolute",
++      "enabled": true
++    }
++  ],
++  "settings": {
++    "version": 2,
++    "activeProfileId": "lx25-studio",
++    "inputId": "input-0",
++    "outputId": "",
++    "outputChannel": 1,
++    "channel": "omni",
++    "autoConnect": true,
++    "inputMonitor": true,
++    "ledFeedback": true,
++    "clockOut": false,
++    "lastControllerPreset": "4"
++  }
++}
+\ No newline at end of file
 diff --git a/tests/node/clone-hero-bridge.test.mjs b/tests/node/clone-hero-bridge.test.mjs
 new file mode 100644
 index 0000000..61fa440
@@ -2822,6 +3322,49 @@ index 0000000..61fa440
 +  });
 +  assert.equal(await notFound.getPerformanceSong(), null);
 +});
+diff --git a/tests/node/ghost-session-record.test.mjs b/tests/node/ghost-session-record.test.mjs
+new file mode 100644
+index 0000000..5a2586f
+--- /dev/null
++++ b/tests/node/ghost-session-record.test.mjs
+@@ -0,0 +1,37 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { createRequire } from 'node:module';
++
++const require = createRequire(import.meta.url);
++const { normalizeGhostSessionRecord } = require('../../desktop/ghost-session-record.cjs');
++
++test('readGhostSession helper accepts camelCase and PascalCase Backstage session records', () => {
++  const camel = {
++    protocol: 'ghost/v1',
++    baseUrl: 'http://127.0.0.1:49553',
++    tokenFile: 'C:\\Users\\me\\AppData\\Local\\Backstage\\ghost\\token',
++    host: 'PC',
++    startedAtUnixMs: 1
++  };
++  assert.deepEqual(normalizeGhostSessionRecord(camel), {
++    protocol: 'ghost/v1',
++    baseUrl: 'http://127.0.0.1:49553',
++    tokenFile: 'C:\\Users\\me\\AppData\\Local\\Backstage\\ghost\\token'
++  });
++
++  const pascal = {
++    Protocol: 'ghost/v1',
++    BaseUrl: 'http://127.0.0.1:49554',
++    TokenFile: 'C:\\Users\\me\\AppData\\Local\\Backstage\\ghost\\token'
++  };
++  assert.deepEqual(normalizeGhostSessionRecord(pascal), {
++    protocol: 'ghost/v1',
++    baseUrl: 'http://127.0.0.1:49554',
++    tokenFile: 'C:\\Users\\me\\AppData\\Local\\Backstage\\ghost\\token'
++  });
++
++  assert.equal(normalizeGhostSessionRecord(null), null);
++  assert.equal(normalizeGhostSessionRecord({ protocol: 'other/v1', baseUrl: 'http://127.0.0.1:1', tokenFile: 't' }), null);
++  assert.equal(normalizeGhostSessionRecord({ protocol: 'ghost/v1', tokenFile: 't' }), null);
++  assert.equal(normalizeGhostSessionRecord({ protocol: 'ghost/v1', baseUrl: 'http://127.0.0.1:1' }), null);
++});
 diff --git a/tests/node/midi-profiles.test.mjs b/tests/node/midi-profiles.test.mjs
 index 687038a..0c5fe04 100644
 --- a/tests/node/midi-profiles.test.mjs
@@ -2874,3 +3417,171 @@ index 687038a..0c5fe04 100644
    assert.equal(normalizeMidiSettings({ channel: 16 }).channel, 16);
    assert.equal(normalizeMidiSettings({ channel: '99' }).channel, 'omni');
    assert.equal(normalizeMidiSettings({ channel: 0 }).channel, 'omni');
+diff --git a/tests/node/nektar-dualbank.test.mjs b/tests/node/nektar-dualbank.test.mjs
+new file mode 100644
+index 0000000..b5d4332
+--- /dev/null
++++ b/tests/node/nektar-dualbank.test.mjs
+@@ -0,0 +1,162 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import path from 'node:path';
++import { fileURLToPath } from 'node:url';
++import {
++  LOGICAL_BY_ID, CONTROL_GROUPS, isFxBankControl, normalizeProfiles, resolveMessage,
++  messageToSource, defaultMidiProfiles
++} from '../../js/midi-profiles.js';
++import { MidiController } from '../../js/midi-engine.js';
++
++const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
++const FIXTURE = path.join(ROOT, 'tests', 'fixtures', 'Nektar-LX25-Final.json');
++const exported = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
++const studio = exported.profiles.find((p) => p.id === 'lx25-studio');
++
++function withFakeStorage(seed, run) {
++  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
++  const data = { ...seed };
++  Object.defineProperty(globalThis, 'localStorage', {
++    configurable: true,
++    value: {
++      getItem(key) { return Object.prototype.hasOwnProperty.call(data, key) ? data[key] : null; },
++      setItem(key, value) { data[key] = String(value); },
++      removeItem(key) { delete data[key]; }
++    }
++  });
++  try { return run(); }
++  finally {
++    if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
++    else delete globalThis.localStorage;
++  }
++}
++
++test('exported Nektar LX25+ configuration keeps all 34 learned overrides and the keyboard zone', () => {
++  assert.ok(studio, 'lx25-studio profile exists in the export');
++  const overrides = studio.overrides || {};
++  assert.equal(Object.keys(overrides).length, 34);
++  for (let i = 1; i <= 8; i += 1) {
++    assert.ok(overrides[`pad${i}`], `pad${i} preserved`);
++    assert.ok(overrides[`knob${i}`], `knob${i} preserved`);
++    assert.ok(overrides[`fxBankKnob${i}`], `fxBankKnob${i} preserved`);
++    assert.ok(LOGICAL_BY_ID[`fxBankKnob${i}`], `fxBankKnob${i} is a logical control`);
++    assert.equal(LOGICAL_BY_ID[`fxBankKnob${i}`].defaultAction, `fx.${['reverb','echo','delay','distortion','bassboost','flanger','bitcrusher','vinyl'][i - 1]}`);
++  }
++  assert.equal(overrides.fxBankFader, 'cc:20@16');
++  assert.equal(overrides.fader1, 'cc:46@16');
++  assert.equal(overrides.transportPlay, 'cc:106@16');
++  assert.equal(overrides.pitchBend, 'bend@1');
++  assert.equal(overrides.modWheel, 'cc:1@1');
++  assert.deepEqual(studio.keyboardZone, { low: 60, high: 84 });
++  assert.equal(studio.softTakeover, false);
++  assert.ok(CONTROL_GROUPS.includes('FX bank (Mixer button)'));
++  assert.equal(isFxBankControl('fxBankKnob1'), true);
++  assert.equal(isFxBankControl('fxBankFader'), true);
++  assert.equal(isFxBankControl('knob1'), false);
++  assert.equal(isFxBankControl('fader1'), false);
++});
++
++test('saved Responsive profile list migrates to 2.8.0 and keeps the learned overrides', () => {
++  withFakeStorage({ prs_midi_profiles_v1: JSON.stringify(exported.profiles) }, () => {
++    const controller = new MidiController({});
++    try {
++      assert.equal(controller.profiles.length, 5, 'new lx25-clonehero profile is appended');
++      assert.ok(controller.profiles.some((p) => p.id === 'lx25-clonehero'));
++      const saved = controller.profiles.find((p) => p.id === 'lx25-studio');
++      assert.equal(Object.keys(saved.overrides).length, 34);
++      assert.equal(saved.overrides.fxBankKnob1, 'cc:12@16');
++      assert.equal(saved.overrides.fxBankFader, 'cc:20@16');
++      assert.deepEqual(saved.keyboardZone, { low: 60, high: 84 });
++    } finally {
++      controller.dispose();
++    }
++  });
++});
++
++test('every exported learned control resolves to its own logical control and action', () => {
++  const profile = normalizeProfiles(exported.profiles).find((p) => p.id === 'lx25-studio');
++  for (const logical of Object.keys(studio.overrides)) {
++    const key = studio.overrides[logical];
++    let message;
++    if (key.startsWith('bend@')) {
++      message = { type: 'pitchbend', channel: Number(key.split('@')[1]), value: 0.5 };
++    } else {
++      const [kind, rest] = key.split(':');
++      const [first, channel] = rest.split('@');
++      if (kind === 'cc') message = { type: 'cc', channel: Number(channel), cc: Number(first), value: 100 };
++      else if (kind === 'note') message = { type: 'noteon', channel: Number(channel), note: Number(first), velocity: 100 };
++      else throw new Error('unexpected source ' + key);
++    }
++    const resolved = resolveMessage(profile, message, null);
++    assert.equal(resolved.logical, logical, `${key} maps only to ${logical}`);
++    assert.equal(resolved.action, profile.logicalActions[logical], `${logical} keeps its action`);
++  }
++});
++
++test('controller dispatches both Nektar banks, faders, pads, transport and wheels immediately', () => {
++  const actions = [];
++  const controller = new MidiController({
++    onAction: (action, value, payload) => actions.push({ action, value, logical: payload.logical, phase: payload.phase })
++  });
++  try {
++    assert.equal(controller.importConfig(exported), true);
++    const send = (message) => controller._handleParsedMessage(message, 'test');
++    const last = (logical) => actions.filter((a) => a.logical === logical).at(-1);
++
++    send({ type: 'cc', channel: 16, cc: 56, value: 10 });
++    assert.equal(last('knob1').action, 'stem.volume:vocals');
++    assert.ok(last('knob1').value > 0.05 && last('knob1').value < 0.1);
++
++    send({ type: 'cc', channel: 16, cc: 12, value: 90 });
++    assert.equal(last('fxBankKnob1').action, 'fx.reverb');
++    assert.ok(last('fxBankKnob1').value > 0.69 && last('fxBankKnob1').value < 0.73, 'first FX knob move responds immediately');
++    assert.equal(controller.getSnapshot().lastKnobBank, 'Mixer / FX');
++
++    send({ type: 'cc', channel: 16, cc: 13, value: 64 });
++    assert.equal(last('fxBankKnob3').action, 'fx.delay');
++    send({ type: 'cc', channel: 16, cc: 20, value: 127 });
++    assert.equal(last('fxBankFader').action, 'master.volume');
++    assert.equal(last('fxBankFader').value, 1);
++
++    send({ type: 'cc', channel: 16, cc: 56, value: 80 });
++    assert.equal(last('knob1').action, 'stem.volume:vocals');
++    assert.ok(last('knob1').value > 0.61 && last('knob1').value < 0.65, 'Inst knob responds immediately after bank switch');
++    assert.equal(controller.getSnapshot().lastKnobBank, 'Inst / original');
++
++    send({ type: 'cc', channel: 16, cc: 46, value: 100 });
++    assert.equal(last('fader1').action, 'master.volume');
++    send({ type: 'cc', channel: 16, cc: 106, value: 127 });
++    assert.equal(last('transportPlay').action, 'transport.togglePlay');
++    send({ type: 'cc', channel: 16, cc: 102, value: 127 });
++    assert.equal(last('transportLoop').action, 'transport.toggleLoop');
++    send({ type: 'cc', channel: 1, cc: 1, value: 64 });
++    assert.equal(last('modWheel').action, 'fx.modulation');
++    send({ type: 'pitchbend', channel: 1, value: 0.5 });
++    assert.equal(last('pitchBend').action, 'pitch.bend');
++
++    actions.length = 0;
++    send({ type: 'noteon', channel: 1, note: 52, velocity: 100 });
++    assert.equal(actions.length, 1);
++    assert.equal(actions[0].action, 'stem.toggleMute:vocals');
++    assert.equal(actions[0].logical, 'pad1');
++
++    actions.length = 0;
++    send({ type: 'noteon', channel: 1, note: 60, velocity: 100 });
++    assert.equal(actions.length, 1);
++    assert.equal(actions[0].action, 'synth.play', 'note 60 in zone 60-84 is a keyboard note, not a pad');
++    send({ type: 'noteon', channel: 1, note: 84, velocity: 100 });
++    assert.equal(actions.length, 2);
++    send({ type: 'noteon', channel: 1, note: 59, velocity: 100 });
++    send({ type: 'noteon', channel: 1, note: 85, velocity: 100 });
++    assert.equal(actions.length, 2, 'notes outside the keyboard zone do not trigger synth or pads');
++  } finally {
++    controller.dispose();
++  }
++});
++
++test('2.8.0 default LX25 profiles still include the original four plus the Clone Hero profile', () => {
++  const profiles = defaultMidiProfiles();
++  assert.deepEqual(profiles.map((p) => p.id), ['lx25-studio', 'lx25-live', 'lx25-sampler', 'lx25-clonehero', 'universal']);
++  assert.equal(profiles.find((p) => p.id === 'lx25-studio').softTakeover, false);
++});

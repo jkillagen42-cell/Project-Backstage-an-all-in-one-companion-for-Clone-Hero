@@ -1,2 +1,2 @@
-b506b963f1235498498dadbef972b83478710abe84b01654d580b948e41b180d *pocket-remix-studio-2.8.0-clonehero-source.zip
-2de7a0188ae31b61c82dcca1def49439cbdf8350b837f447d048d56ce0d33318 *pocket-remix-studio-2.8.0-clonehero.patch
+86512e3fc1b84dc37616da295e12fb286b5da0fe418c9e9796c91eab7344cc76 *pocket-remix-studio-2.8.0-clonehero-source.zip
+4334aa583f85b7068a0120b9eaec412ceef3fb695ffa211caa34bcf6795cd1ec *pocket-remix-studio-2.8.0-clonehero.patch

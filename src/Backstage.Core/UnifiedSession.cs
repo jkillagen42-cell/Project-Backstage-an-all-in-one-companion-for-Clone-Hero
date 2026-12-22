@@ -26,6 +26,9 @@ public static class GhostSessionStore
     {
         WriteIndented = true,
         PropertyNameCaseInsensitive = true,
+        // Pocket Remix Studio's desktop main process reads camelCase keys (protocol, baseUrl,
+        // tokenFile). Backstage also reads old PascalCase records from earlier builds.
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     };
 
     public static GhostSessionRecord Write(string sessionPath, string tokenFilePath, string baseUrl, string? host = null)
