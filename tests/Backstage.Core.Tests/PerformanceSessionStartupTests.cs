@@ -636,6 +636,40 @@ public class PerformanceSessionStartupTests
     }
 
     [Fact]
+    public void Saved_candidate_path_named_PocketRemixStudio_wins_over_the_responsive_fallback_after_reload()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "bs-prs-candidate-" + Guid.NewGuid().ToString("N"));
+        var configPath = Path.Combine(root, "config.json");
+        try
+        {
+            var candidate = Path.Combine(root, "Candidates", "PocketRemixStudio-2.8.0", "Unpacked-Test", "PocketRemixStudio.exe");
+            var responsive = Path.Combine(root, "PocketRemixStudio-Responsive", "PocketRemixStudio.exe");
+            Directory.CreateDirectory(Path.GetDirectoryName(candidate)!);
+            Directory.CreateDirectory(Path.GetDirectoryName(responsive)!);
+            File.WriteAllText(candidate, "exe");
+            File.WriteAllText(responsive, "exe");
+
+            var store = new SettingsStore(configPath);
+            var cfg = store.Load();
+            cfg.PocketRemixExecutable = candidate;
+            store.Save(cfg);
+
+            var reloaded = store.Load();
+            Assert.Equal(candidate, reloaded.PocketRemixExecutable);
+            var resolution = PocketRemixLocator.Resolve(reloaded.PocketRemixExecutable, new[] { responsive, candidate });
+            Assert.Equal(candidate, resolution.ExecutablePath);
+            Assert.True(resolution.FromSavedPath);
+            Assert.False(resolution.MigratedFromLegacyPath);
+            Assert.False(resolution.SavedPathMissing);
+            Assert.Equal("", resolution.Note);
+        }
+        finally
+        {
+            try { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
     public void Default_pocket_remix_candidates_include_the_verified_responsive_path_and_no_legacy_path()
     {
         var defaults = PocketRemixLocator.DefaultCandidates();

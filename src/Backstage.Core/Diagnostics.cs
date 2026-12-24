@@ -18,6 +18,8 @@ public static class BackstagePaths
     public static string GhostDir => Path.Combine(DataRoot, "ghost");
     public static string GhostTokenFile => Path.Combine(GhostDir, "token");
     public static string GhostSessionFile => Path.Combine(GhostDir, "session.json");
+    /// <summary>Backstage's prepared copies of the one active Clone Hero chart's audio stems.</summary>
+    public static string PreparedSongsDir => Path.Combine(GhostDir, "songs");
     public static string SessionStateFile => Path.Combine(DataRoot, "session.json");
     public static string SessionPresetsFile => Path.Combine(DataRoot, "sessions", "presets.json");
     public static string PocketRemixDir => Path.Combine(DataRoot, "pocket-remix");

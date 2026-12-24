@@ -186,10 +186,33 @@ public class UnifiedSessionTests
             Assert.Equal("ghost/v1", written.Protocol);
             Assert.Equal(tokenFile, written.TokenFile);
 
+            // The published file must use camelCase keys so Pocket Remix Studio's desktop
+            // main process can discover the session.
+            var json = File.ReadAllText(path);
+            Assert.Contains("\"protocol\": \"ghost/v1\"", json);
+            Assert.Contains("\"baseUrl\":", json);
+            Assert.Contains("\"tokenFile\":", json);
+            Assert.DoesNotContain("\"Protocol\":", json);
+            Assert.DoesNotContain("\"BaseUrl\":", json);
+
             var read = GhostSessionStore.Read(path);
             Assert.NotNull(read);
             Assert.Equal(written.BaseUrl, read!.BaseUrl);
             Assert.Equal(written.TokenFile, read.TokenFile);
+
+            // An older PascalCase record still reads back.
+            var legacy = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                Protocol = "ghost/v1",
+                BaseUrl = "http://127.0.0.1:51731",
+                TokenFile = tokenFile,
+                Host = "pc",
+                StartedAtUnixMs = 1L,
+            });
+            File.WriteAllText(path, legacy);
+            var readLegacy = GhostSessionStore.Read(path);
+            Assert.NotNull(readLegacy);
+            Assert.Equal("http://127.0.0.1:51731", readLegacy!.BaseUrl);
         }
         finally
         {

@@ -305,9 +305,14 @@ public sealed partial class MainViewModel
         {
             var dialog = new Microsoft.Win32.OpenFileDialog
             {
-                Filter = "Pocket Remix Studio (Pocket Remix Studio.exe)|Pocket Remix Studio.exe|Programs (*.exe)|*.exe",
+                // The upstream installer names the exe "Pocket Remix Studio.exe"; unpacked and
+                // candidate builds (for example PocketRemixStudio.exe) must be selectable too.
+                Filter = "Pocket Remix Studio (*.exe)|Pocket Remix Studio.exe;PocketRemixStudio.exe|Programs (*.exe)|*.exe",
                 Title = "Locate the Pocket Remix Studio desktop app",
+                CheckFileExists = true,
             };
+            if (Directory.Exists(Path.GetDirectoryName(_config.PocketRemixExecutable ?? "")))
+                dialog.InitialDirectory = Path.GetDirectoryName(_config.PocketRemixExecutable);
             if (dialog.ShowDialog() != true) return;
             _config.PocketRemixExecutable = dialog.FileName;
             _settings.Save(_config);

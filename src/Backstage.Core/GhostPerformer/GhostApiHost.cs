@@ -43,6 +43,7 @@ public sealed class GhostApiHost : IAsyncDisposable
     };
 
     private readonly GhostPerformanceSession _session;
+    private readonly IGhostPerformanceBridge? _performanceBridge;
     private readonly string? _tokenFilePath;
     private readonly CancellationTokenSource _stop = new();
     private readonly object _eventLock = new();
@@ -51,10 +52,13 @@ public sealed class GhostApiHost : IAsyncDisposable
     private Task? _acceptLoop;
     private int _authenticatedRequests;
     private int _eventSubscribers;
+    private bool _performanceSubscribed;
 
-    public GhostApiHost(GhostPerformanceSession session, string? token = null, string? tokenFilePath = null, int port = 0)
+    public GhostApiHost(GhostPerformanceSession session, string? token = null, string? tokenFilePath = null, int port = 0,
+        IGhostPerformanceBridge? performanceBridge = null)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
+        _performanceBridge = performanceBridge;
         _tokenFilePath = string.IsNullOrWhiteSpace(tokenFilePath) ? null : tokenFilePath;
         Token = string.IsNullOrWhiteSpace(token) ? NewToken() : token.Trim();
         Port = port;
@@ -86,12 +90,24 @@ public sealed class GhostApiHost : IAsyncDisposable
         listener.Start();
         _listener = listener;
         Port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        if (!_performanceSubscribed)
+        {
+            _session.PerformanceChanged += OnPerformanceChanged;
+            _performanceSubscribed = true;
+        }
         WriteTokenFile();
         _acceptLoop = Task.Run(() => AcceptLoopAsync(listener, _stop.Token));
     }
 
+    private void OnPerformanceChanged(GhostPerformanceState state) => Publish("performance", state);
+
     public async Task StopAsync()
     {
+        if (_performanceSubscribed)
+        {
+            _session.PerformanceChanged -= OnPerformanceChanged;
+            _performanceSubscribed = false;
+        }
         if (_listener is null) return;
         _stop.Cancel();
         _listener.Stop();
@@ -171,6 +187,14 @@ public sealed class GhostApiHost : IAsyncDisposable
                     await WriteJsonAsync(stream, 400, Error("Bad request."), ct);
                     return;
                 }
+                // Browser and Electron renderers (prs://app, loopback test pages) send a CORS
+                // preflight before requests that carry X-Ghost-Token. Preflights never carry the
+                // token and receive no data; every real route still requires the per-run token.
+                if (request.Method == "OPTIONS")
+                {
+                    await WritePreflightAsync(stream, ct);
+                    return;
+                }
                 if (!IsAuthorized(request))
                 {
                     await WriteJsonAsync(stream, 401, Error("A valid per-run token is required: Authorization: Bearer <token> or X-Ghost-Token."), ct);
@@ -232,9 +256,238 @@ public sealed class GhostApiHost : IAsyncDisposable
                 await HandleMidiIntentAsync(request, stream, ct);
                 return;
 
+            case "/ghost/v1/perform/song":
+                if (request.Method != "GET") { await WriteJsonAsync(stream, 405, Error("Use GET."), ct); return; }
+                await HandlePerformSongAsync(stream, ct);
+                return;
+
+            case "/ghost/v1/perform/candidates":
+                if (request.Method != "GET") { await WriteJsonAsync(stream, 405, Error("Use GET."), ct); return; }
+                await WriteJsonAsync(stream, 200, JsonSerializer.Serialize(_performanceBridge?.ListCandidates() ?? Array.Empty<GhostSongCandidate>(), EventOptions), ct);
+                return;
+
+            case "/ghost/v1/perform/select":
+                if (request.Method != "POST") { await WriteJsonAsync(stream, 405, Error("Use POST."), ct); return; }
+                await HandlePerformSelectAsync(request, stream, ct);
+                return;
+
+            case "/ghost/v1/perform/routing-mode":
+                if (request.Method != "POST") { await WriteJsonAsync(stream, 405, Error("Use POST."), ct); return; }
+                await HandleRoutingModeAsync(request, stream, ct);
+                return;
+
+            case "/ghost/v1/perform/transport":
+                if (request.Method != "POST") { await WriteJsonAsync(stream, 405, Error("Use POST."), ct); return; }
+                await HandleTransportAsync(request, stream, ct);
+                return;
+
             default:
+                if (request.Path.StartsWith("/ghost/v1/perform/audio/", StringComparison.Ordinal))
+                {
+                    if (request.Method != "GET") { await WriteJsonAsync(stream, 405, Error("Use GET."), ct); return; }
+                    await HandlePerformAudioAsync(request, stream, ct);
+                    return;
+                }
                 await WriteJsonAsync(stream, 404, Error("Unknown ghost/v1 endpoint."), ct);
                 return;
+        }
+    }
+
+    private async Task HandlePerformSongAsync(NetworkStream stream, CancellationToken ct)
+    {
+        var song = _performanceBridge?.CurrentSong;
+        if (song is null)
+        {
+            await WriteJsonAsync(stream, 404, Error("No Clone Hero song is prepared."), ct);
+            return;
+        }
+        await WriteJsonAsync(stream, 200, JsonSerializer.Serialize(song, EventOptions), ct);
+    }
+
+    private async Task HandlePerformSelectAsync(HttpRequest request, NetworkStream stream, CancellationToken ct)
+    {
+        if (_performanceBridge is null)
+        {
+            await WriteJsonAsync(stream, 404, Error("No song bridge is active in this Backstage session."), ct);
+            return;
+        }
+        try
+        {
+            using var document = JsonDocument.Parse(request.Body);
+            var root = document.RootElement;
+            if (!root.TryGetProperty("songId", out var idElement) || idElement.ValueKind != JsonValueKind.String
+                || string.IsNullOrWhiteSpace(idElement.GetString()))
+            {
+                await WriteJsonAsync(stream, 400, Error("songId is required."), ct);
+                return;
+            }
+            var selection = await _performanceBridge.SelectSongAsync(idElement.GetString()!.Trim(), ct);
+            if (!selection.Ok || selection.Song is null)
+            {
+                await WriteJsonAsync(stream, 404, Error(selection.Detail), ct);
+                return;
+            }
+            await WriteJsonAsync(stream, 200, JsonSerializer.Serialize(selection.Song, EventOptions), ct);
+        }
+        catch (JsonException)
+        {
+            await WriteJsonAsync(stream, 400, Error("Body is not valid JSON."), ct);
+        }
+    }
+
+    private async Task HandlePerformAudioAsync(HttpRequest request, NetworkStream stream, CancellationToken ct)
+    {
+        const string prefix = "/ghost/v1/perform/audio/";
+        var tail = request.Path[prefix.Length..];
+        var segments = tail.Split('/');
+        if (segments.Length != 2 || segments[0].Length == 0 || segments[1].Length == 0 || _performanceBridge is null)
+        {
+            await WriteJsonAsync(stream, 404, Error("The requested prepared stem was not found."), ct);
+            return;
+        }
+        string songId, stemId;
+        try
+        {
+            songId = Uri.UnescapeDataString(segments[0]);
+            stemId = Uri.UnescapeDataString(segments[1]);
+        }
+        catch (UriFormatException)
+        {
+            await WriteJsonAsync(stream, 400, Error("The audio path is not valid."), ct);
+            return;
+        }
+        if (songId.Contains('/') || songId.Contains('\\') || stemId.Contains('/') || stemId.Contains('\\'))
+        {
+            await WriteJsonAsync(stream, 400, Error("The audio path is not valid."), ct);
+            return;
+        }
+        var content = await _performanceBridge.OpenStemAsync(songId, stemId, ct);
+        if (content is null || content.Length <= 0)
+        {
+            content?.Stream.Dispose();
+            await WriteJsonAsync(stream, 404, Error("The requested prepared stem was not found."), ct);
+            return;
+        }
+        try
+        {
+            var head =
+                "HTTP/1.1 200 OK\r\n"
+                + "Content-Type: " + content.ContentType + "\r\n"
+                + "Content-Length: " + content.Length + "\r\n"
+                + "Cache-Control: no-store\r\n"
+                + "Access-Control-Allow-Origin: *\r\n"
+                + "Connection: close\r\n"
+                + "X-Ghost-Protocol: " + Protocol + "\r\n\r\n";
+            await stream.WriteAsync(Encoding.ASCII.GetBytes(head), ct);
+            var buffer = new byte[64 * 1024];
+            long remaining = content.Length;
+            while (remaining > 0)
+            {
+                int want = (int)Math.Min(buffer.Length, remaining);
+                int read = await content.Stream.ReadAsync(buffer.AsMemory(0, want), ct);
+                if (read <= 0) break;
+                await stream.WriteAsync(buffer.AsMemory(0, read), ct);
+                remaining -= read;
+            }
+            await stream.FlushAsync(ct);
+        }
+        finally
+        {
+            content.Stream.Dispose();
+        }
+    }
+
+    private async Task HandleRoutingModeAsync(HttpRequest request, NetworkStream stream, CancellationToken ct)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(request.Body);
+            var root = document.RootElement;
+            if (!root.TryGetProperty("mode", out var modeElement) || modeElement.ValueKind != JsonValueKind.String
+                || !TryParseRoutingMode(modeElement.GetString(), out var mode))
+            {
+                await WriteJsonAsync(stream, 400, Error("mode must be NormalCloneHero, LiveRemixPerformance or Monitoring."), ct);
+                return;
+            }
+            if (_performanceBridge is not null) _performanceBridge.UpdateRoutingMode(mode);
+            else _session.SetRoutingMode(mode);
+            await WriteJsonAsync(stream, 200, JsonSerializer.Serialize(_session.Performance, EventOptions), ct);
+        }
+        catch (JsonException)
+        {
+            await WriteJsonAsync(stream, 400, Error("Body is not valid JSON."), ct);
+        }
+    }
+
+    private static bool TryParseRoutingMode(string? text, out PerformanceRoutingMode mode)
+    {
+        mode = PerformanceRoutingMode.NormalCloneHero;
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        var value = text.Trim();
+        if (Enum.TryParse<PerformanceRoutingMode>(value, true, out mode)) return true;
+        switch (value.Replace("-", "").Replace("_", "").Replace(" ", "").ToLowerInvariant())
+        {
+            case "normal":
+            case "normalclonehero": mode = PerformanceRoutingMode.NormalCloneHero; return true;
+            case "live":
+            case "liveremix":
+            case "liveremixperformance": mode = PerformanceRoutingMode.LiveRemixPerformance; return true;
+            case "monitor":
+            case "monitoring": mode = PerformanceRoutingMode.Monitoring; return true;
+            default: return false;
+        }
+    }
+
+    private async Task HandleTransportAsync(HttpRequest request, NetworkStream stream, CancellationToken ct)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(request.Body);
+            var root = document.RootElement;
+            if (!TryGetDouble(root, "positionMs", out var positionMs) || !TryGetDouble(root, "durationMs", out var durationMs))
+            {
+                await WriteJsonAsync(stream, 400, Error("positionMs and durationMs are required numbers."), ct);
+                return;
+            }
+            double latency = 0;
+            if (root.TryGetProperty("latencyOffsetMs", out var latencyElement) && latencyElement.ValueKind != JsonValueKind.Null
+                && (!TryGetDouble(root, "latencyOffsetMs", out latency) || Math.Abs(latency) > 5000))
+            {
+                await WriteJsonAsync(stream, 400, Error("latencyOffsetMs must be between -5000 and 5000."), ct);
+                return;
+            }
+            string? songId = null;
+            if (root.TryGetProperty("songId", out var songElement) && songElement.ValueKind == JsonValueKind.String)
+            {
+                var rawSongId = songElement.GetString()!.Trim();
+                if (rawSongId.Length > 128) { await WriteJsonAsync(stream, 400, Error("songId is too long."), ct); return; }
+                songId = rawSongId.Length == 0 ? null : rawSongId;
+            }
+            var clockSource = "manual";
+            if (root.TryGetProperty("clockSource", out var sourceElement) && sourceElement.ValueKind == JsonValueKind.String)
+            {
+                var rawSource = sourceElement.GetString()!.Trim();
+                if (rawSource.Length > 40) { await WriteJsonAsync(stream, 400, Error("clockSource is too long."), ct); return; }
+                if (rawSource.Length > 0) clockSource = rawSource;
+            }
+            var connected = GetBool(root, "connected");
+            if (!root.TryGetProperty("connected", out _)) connected = true;
+            var transport = new GhostPocketRemixTransport(
+                connected,
+                songId,
+                GetBool(root, "isPlaying"),
+                GetBool(root, "ended"),
+                Math.Max(0, positionMs),
+                Math.Max(0, durationMs),
+                latency,
+                clockSource,
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            var state = _performanceBridge is not null ? _performanceBridge.ReportTransport(transport) : _session.ReportPocketTransport(transport);
+            await WriteJsonAsync(stream, 200, JsonSerializer.Serialize(state, EventOptions), ct);
+        }
+        catch (JsonException)
+        {
+            await WriteJsonAsync(stream, 400, Error("Body is not valid JSON."), ct);
         }
     }
 
@@ -397,6 +650,7 @@ public sealed class GhostApiHost : IAsyncDisposable
             "HTTP/1.1 200 OK\r\n"
             + "Content-Type: text/event-stream; charset=utf-8\r\n"
             + "Cache-Control: no-cache\r\n"
+            + "Access-Control-Allow-Origin: *\r\n"
             + "Connection: keep-alive\r\n"
             + "X-Ghost-Protocol: " + Protocol + "\r\n\r\n";
         await stream.WriteAsync(Encoding.UTF8.GetBytes(headers), ct);
@@ -469,10 +723,27 @@ public sealed class GhostApiHost : IAsyncDisposable
             "HTTP/1.1 " + status + " " + reason + "\r\n"
             + "Content-Type: application/json; charset=utf-8\r\n"
             + "Content-Length: " + body.Length + "\r\n"
+            + "Access-Control-Allow-Origin: *\r\n"
             + "Connection: close\r\n"
             + "X-Ghost-Protocol: " + Protocol + "\r\n\r\n";
         await stream.WriteAsync(Encoding.UTF8.GetBytes(head), ct);
         await stream.WriteAsync(body, ct);
+        await stream.FlushAsync(ct);
+    }
+
+    private static async Task WritePreflightAsync(NetworkStream stream, CancellationToken ct)
+    {
+        var head =
+            "HTTP/1.1 204 No Content\r\n"
+            + "Access-Control-Allow-Origin: *\r\n"
+            + "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
+            + "Access-Control-Allow-Headers: X-Ghost-Token, Content-Type, Authorization\r\n"
+            + "Access-Control-Allow-Private-Network: true\r\n"
+            + "Access-Control-Max-Age: 600\r\n"
+            + "Content-Length: 0\r\n"
+            + "Connection: close\r\n"
+            + "X-Ghost-Protocol: " + Protocol + "\r\n\r\n";
+        await stream.WriteAsync(Encoding.ASCII.GetBytes(head), ct);
         await stream.FlushAsync(ct);
     }
 
@@ -666,6 +937,95 @@ public sealed class GhostApiClient : IDisposable
         var text = await response.Content.ReadAsStringAsync(cts.Token);
         return JsonSerializer.Deserialize<GhostMidiIntentDecision>(text, GhostApiCodec.Options)
             ?? throw new InvalidDataException("The ghost/v1 intent response is empty.");
+    }
+
+    /// <summary>Returns the prepared Clone Hero song, or null when none is prepared (HTTP 404).</summary>
+    public async Task<GhostPreparedSong?> GetPreparedSongAsync(CancellationToken ct = default)
+    {
+        using var cts = LinkTimeout(ct);
+        using var response = await _http.GetAsync(BaseUrl + "/ghost/v1/perform/song", cts.Token);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        response.EnsureSuccessStatusCode();
+        var text = await response.Content.ReadAsStringAsync(cts.Token);
+        return JsonSerializer.Deserialize<GhostPreparedSong>(text, GhostApiCodec.Options)
+            ?? throw new InvalidDataException("The ghost/v1 song response is empty.");
+    }
+
+    public async Task<IReadOnlyList<GhostSongCandidate>> GetCandidatesAsync(CancellationToken ct = default)
+    {
+        using var cts = LinkTimeout(ct);
+        var text = await _http.GetStringAsync(BaseUrl + "/ghost/v1/perform/candidates", cts.Token);
+        return JsonSerializer.Deserialize<List<GhostSongCandidate>>(text, GhostApiCodec.Options)
+            ?? new List<GhostSongCandidate>();
+    }
+
+    public async Task<GhostSongSelection> SelectSongAsync(string songId, CancellationToken ct = default)
+    {
+        var json = JsonSerializer.Serialize(new { songId }, GhostApiCodec.Options);
+        using var content = new StringContent(json, Encoding.UTF8, "application/json");
+        using var cts = LinkTimeout(ct);
+        using var response = await _http.PostAsync(BaseUrl + "/ghost/v1/perform/select", content, cts.Token);
+        var text = await response.Content.ReadAsStringAsync(cts.Token);
+        if (!response.IsSuccessStatusCode)
+        {
+            var detail = "Song selection failed (HTTP " + (int)response.StatusCode + ").";
+            try
+            {
+                using var doc = JsonDocument.Parse(text);
+                if (doc.RootElement.TryGetProperty("error", out var err) && err.ValueKind == JsonValueKind.String)
+                    detail = err.GetString() ?? detail;
+            }
+            catch (JsonException) { }
+            return new GhostSongSelection(false, null, detail);
+        }
+        var song = JsonSerializer.Deserialize<GhostPreparedSong>(text, GhostApiCodec.Options);
+        return song is null
+            ? new GhostSongSelection(false, null, "The ghost/v1 select response was empty.")
+            : new GhostSongSelection(true, song, "Selected " + song.Title + ".");
+    }
+
+    /// <summary>Downloads one prepared stem from Backstage's loopback host using the per-run token.</summary>
+    public async Task<byte[]> GetStemBytesAsync(string songId, string stemId, CancellationToken ct = default)
+    {
+        using var cts = LinkTimeout(ct);
+        var url = BaseUrl + "/ghost/v1/perform/audio/" + Uri.EscapeDataString(songId) + "/" + Uri.EscapeDataString(stemId);
+        using var response = await _http.GetAsync(url, cts.Token);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadAsByteArrayAsync(cts.Token);
+    }
+
+    public async Task<GhostPerformanceState> SetRoutingModeAsync(PerformanceRoutingMode mode, CancellationToken ct = default)
+    {
+        var json = JsonSerializer.Serialize(new { mode = mode.ToString() }, GhostApiCodec.Options);
+        using var content = new StringContent(json, Encoding.UTF8, "application/json");
+        using var cts = LinkTimeout(ct);
+        using var response = await _http.PostAsync(BaseUrl + "/ghost/v1/perform/routing-mode", content, cts.Token);
+        response.EnsureSuccessStatusCode();
+        var text = await response.Content.ReadAsStringAsync(cts.Token);
+        return JsonSerializer.Deserialize<GhostPerformanceState>(text, GhostApiCodec.Options)
+            ?? throw new InvalidDataException("The ghost/v1 routing-mode response is empty.");
+    }
+
+    public async Task<GhostPerformanceState> ReportTransportAsync(GhostPocketRemixTransport transport, CancellationToken ct = default)
+    {
+        var json = JsonSerializer.Serialize(new
+        {
+            connected = transport.Connected,
+            songId = transport.SongId,
+            isPlaying = transport.IsPlaying,
+            ended = transport.Ended,
+            positionMs = transport.PositionMs,
+            durationMs = transport.DurationMs,
+            latencyOffsetMs = transport.LatencyOffsetMs,
+            clockSource = transport.ClockSource,
+        }, GhostApiCodec.Options);
+        using var content = new StringContent(json, Encoding.UTF8, "application/json");
+        using var cts = LinkTimeout(ct);
+        using var response = await _http.PostAsync(BaseUrl + "/ghost/v1/perform/transport", content, cts.Token);
+        response.EnsureSuccessStatusCode();
+        var text = await response.Content.ReadAsStringAsync(cts.Token);
+        return JsonSerializer.Deserialize<GhostPerformanceState>(text, GhostApiCodec.Options)
+            ?? throw new InvalidDataException("The ghost/v1 transport response is empty.");
     }
 
     /// <summary>Reads server-sent events until the token is cancelled or the stream ends.</summary>

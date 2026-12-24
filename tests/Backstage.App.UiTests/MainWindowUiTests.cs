@@ -114,13 +114,21 @@ public class MainWindowUiTests
             if (presenter is not null && VisualTreeHelper.GetChild(presenter, 0) is FrameworkElement content)
             {
                 var combos = Descendants<ComboBox>(content).Select(c => AutomationProperties.GetName(c)).ToList();
-                foreach (var name in new[] { "Clone Hero window placement", "Pocket Remix Studio window placement" })
+                foreach (var name in new[] { "Clone Hero window placement", "Pocket Remix Studio window placement", "Audio routing mode", "Clone Hero song candidates" })
                     if (!combos.Contains(name))
                         failures.Add($"Performance Session: missing ComboBox '{name}'.");
                 var checks = Descendants<CheckBox>(content).Select(c => c.Content as string ?? "").ToList();
-                foreach (var label in new[] { "Launch Clone Hero", "Launch Pocket Remix Studio", "Start read-only audio capture" })
+                foreach (var label in new[]
+                         {
+                             "Launch Clone Hero", "Launch Pocket Remix Studio", "Start read-only audio capture",
+                             "Watch Clone Hero currentsong.txt", "Prepare detected song automatically",
+                         })
                     if (!checks.Contains(label))
                         failures.Add($"Performance Session: missing CheckBox '{label}'.");
+                var bridgeButtons = Descendants<Button>(content).Select(b => b.Content as string ?? "").ToList();
+                foreach (var label in new[] { "Refresh song library", "Prepare selected song" })
+                    if (!bridgeButtons.Contains(label))
+                        failures.Add($"Performance Session: missing button '{label}'.");
                 if (vm.WindowPlacementOptions.Length != 4)
                     failures.Add("Performance Session: window placement options are missing.");
             }

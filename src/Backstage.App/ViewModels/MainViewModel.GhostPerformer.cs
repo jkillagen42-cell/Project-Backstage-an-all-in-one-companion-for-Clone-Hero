@@ -48,12 +48,15 @@ public sealed partial class MainViewModel
             GhostStatus = "Loopback API is already running at " + _ghostHost.BaseUrl + ".";
             return new SessionGhostStartOutcome(true, true, "Already running at " + _ghostHost.BaseUrl + " (127.0.0.1 only).");
         }
+        GhostPerformanceSession? session = null;
         try
         {
-            var session = new GhostPerformanceSession(GhostMonotonicMs);
+            session = new GhostPerformanceSession(GhostMonotonicMs);
             session.SetSong(null, null, null, null);
             session.Midi.Devices.Connect("virtual-lx25", "Virtual Nektar Impact LX25+", "Nektar (simulated)", isVirtual: true);
-            var host = new GhostApiHost(session, tokenFilePath: BackstagePaths.GhostTokenFile, port: 0);
+            StartPerformanceBridge(session);
+            session.PerformanceChanged += OnGhostPerformanceChanged;
+            var host = new GhostApiHost(session, tokenFilePath: BackstagePaths.GhostTokenFile, port: 0, performanceBridge: _sessionBridge);
             host.EventPublished += OnGhostEventPublished;
             host.Start();
             _ghostSession = session;
@@ -70,11 +73,17 @@ public sealed partial class MainViewModel
 
             GhostEventLog = "";
             GhostStatus = "Loopback API running on 127.0.0.1 only. The clock is metadata-only until an anchor is sent. Read-only audio capture is available separately; it shows levels and onsets and does not anchor the clock by itself. Pocket Remix Studio can now discover this session automatically.";
+            ApplyPerformanceState(session.Performance);
             RefreshGhostState();
             return new SessionGhostStartOutcome(true, false, "Started at " + host.BaseUrl + " (127.0.0.1 only). The clock is metadata-only until an anchor is sent.");
         }
         catch (Exception ex)
         {
+            if (session is not null)
+            {
+                session.PerformanceChanged -= OnGhostPerformanceChanged;
+                try { StopPerformanceBridgeAsync().GetAwaiter().GetResult(); } catch { }
+            }
             GhostStatus = "Could not start the loopback API: " + ex.Message;
             return new SessionGhostStartOutcome(false, false, "Could not start the loopback API: " + ex.Message);
         }
@@ -103,8 +112,16 @@ public sealed partial class MainViewModel
         }
         var host = _ghostHost;
         host.EventPublished -= OnGhostEventPublished;
+        if (_ghostSession is not null) _ghostSession.PerformanceChanged -= OnGhostPerformanceChanged;
         _ghostHost = null;
         _ghostSession = null;
+        await StopPerformanceBridgeAsync();
+        SessionPerformanceStatus = "Waiting for song";
+        SessionPerformanceSong = "No Clone Hero song is loaded in Backstage yet.";
+        SessionPerformanceStems = "No audio stems are prepared yet.";
+        SessionPerformanceSync = "Session stopped. Start the Performance Session to prepare Clone Hero songs again.";
+        SessionPerformancePocketRemix = "No transport report from Pocket Remix Studio yet.";
+        SessionPerformanceNote = "The loopback API is stopped. Prepared song copies were removed; original Clone Hero charts were not changed.";
         await StopGhostCaptureAsync(null);
         try
         {

@@ -607,6 +607,37 @@
                 </Border>
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
+                        <TextBlock Text="Clone Hero song and original stems" Style="{StaticResource SectionHeader}" />
+                        <TextBlock Text="{Binding SessionPerformanceStatus, Mode=OneWay}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.Name="Synchronization status" />
+                        <TextBlock Text="{Binding SessionPerformanceSync, Mode=OneWay}" Foreground="{StaticResource CreamDim}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding SessionPerformancePocketRemix, Mode=OneWay}" Foreground="{StaticResource CreamDim}" Margin="0,4,0,0" TextWrapping="Wrap" AutomationProperties.Name="Pocket Remix transport status" />
+                        <TextBlock Text="Currently loaded song" Foreground="{StaticResource CreamDim}" Margin="0,10,0,0" />
+                        <TextBlock Text="{Binding SessionPerformanceSong, Mode=OneWay}" TextWrapping="Wrap" AutomationProperties.Name="Currently loaded song" />
+                        <TextBlock Text="Available audio stems" Foreground="{StaticResource CreamDim}" Margin="0,8,0,0" />
+                        <TextBlock Text="{Binding SessionPerformanceStems, Mode=OneWay}" TextWrapping="Wrap" AutomationProperties.Name="Available audio stems" />
+                        <TextBlock Text="{Binding SessionPerformanceNote, Mode=OneWay}" Foreground="{StaticResource CreamDim}" Margin="0,8,0,0" TextWrapping="Wrap" AutomationProperties.Name="Performance bridge status note" />
+                        <WrapPanel Margin="0,10,0,0">
+                            <TextBlock Text="Audio routing mode" VerticalAlignment="Center" Margin="0,0,8,6" />
+                            <ComboBox Width="240" ItemsSource="{Binding SessionRoutingModes}" SelectedItem="{Binding SessionPerformanceRouting, Mode=TwoWay}" Style="{StaticResource Combo}" AutomationProperties.Name="Audio routing mode" Margin="0,0,16,6" />
+                            <CheckBox Content="Watch Clone Hero currentsong.txt" IsChecked="{Binding SessionWatchCurrentSong}" Foreground="{StaticResource Cream}" Margin="0,0,18,6" />
+                            <CheckBox Content="Prepare detected song automatically" IsChecked="{Binding SessionAutoPrepareCloneHeroSong}" Foreground="{StaticResource Cream}" Margin="0,0,0,6" />
+                        </WrapPanel>
+                        <WrapPanel Margin="0,2,0,4">
+                            <TextBlock Text="currentsong.txt path override (optional)" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBox Width="420" Text="{Binding SessionCurrentSongFile, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputBox}" AutomationProperties.Name="currentsong.txt path override" />
+                        </WrapPanel>
+                        <TextBlock Text="Normal Clone Hero keeps Clone Hero playback and keeps Pocket Remix paused and muted. Live Remix Performance lets Pocket Remix own playback with manual synchronization only: set Clone Hero's song and instrument music volumes to 0 in Clone Hero's own settings, because Backstage cannot mute Clone Hero or change its volume. Monitoring only shows status. Clone Hero exports metadata only (Settings &gt; General &gt; Export Current Song) and never reports playback position, pause, restart or completion. No automatic sync accuracy is claimed." Foreground="{StaticResource CreamDim}" TextWrapping="Wrap" Margin="0,4,0,6" />
+                        <TextBlock Text="Manual song selection fallback" FontWeight="SemiBold" Margin="0,4,0,4" />
+                        <ComboBox ItemsSource="{Binding SessionSongCandidates}" SelectedItem="{Binding SelectedSessionSong, Mode=TwoWay}" DisplayMemberPath="Display" Style="{StaticResource Combo}" AutomationProperties.Name="Clone Hero song candidates" />
+                        <TextBlock Text="{Binding SessionSongLibraryStatus, Mode=OneWay}" Foreground="{StaticResource CreamDim}" Margin="0,4,0,6" TextWrapping="Wrap" />
+                        <WrapPanel>
+                            <Button Content="Refresh song library" Command="{Binding RefreshPerformanceLibraryCommand}" Style="{StaticResource SmallButton}" Margin="0,0,8,6" AutomationProperties.Name="Refresh song library" />
+                            <Button Content="Prepare selected song" Command="{Binding PrepareSelectedSessionSongCommand}" Style="{StaticResource GoldButton}" Margin="0,0,8,6" AutomationProperties.Name="Prepare selected song" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
                         <TextBlock Text="Startup preferences (saved automatically)" Style="{StaticResource SectionHeader}" />
                         <WrapPanel Margin="0,2,0,2">
                             <CheckBox Content="Launch Clone Hero" IsChecked="{Binding SessionPreferLaunchCloneHero}" Foreground="{StaticResource Cream}" Margin="0,0,18,6" />
